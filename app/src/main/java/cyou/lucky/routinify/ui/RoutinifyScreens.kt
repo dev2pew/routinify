@@ -708,7 +708,10 @@ private fun SubtaskList(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("• ${subtask.name}", modifier = Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.subtask_bullet, subtask.name),
+                        modifier = Modifier.weight(1f),
+                    )
                     AssistChip(
                         onClick = {},
                         label = { Text(stringResource(subtask.status.labelResId())) },
