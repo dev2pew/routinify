@@ -1,5 +1,6 @@
 package cyou.lucky.routinify.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,12 +31,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.ItemStatus
+import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyDatabase
@@ -56,7 +60,7 @@ fun LoadingScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Loading…", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.label_loading), style = MaterialTheme.typography.titleLarge)
         }
     }
 }
@@ -68,11 +72,11 @@ fun OnboardingScreen(
 ) {
     var page by rememberSaveable { mutableStateOf(0) }
     val pages = listOf(
-        "Plan tasks" to "Create one-time tasks with date, time, deadline, reminders, and nested subtasks.",
-        "Track routines" to "Create recurring routines. Each occurrence is stored separately so history stays accurate after edits.",
-        "Use deadlines safely" to "Missed items can still be completed later. Late completion is recorded as done late.",
-        "Review statistics" to "Dashboard, journal, streaks, completion rates, late items, and paused days are calculated from history.",
-        "Reliable reminders" to "Notifications are local and lightweight. Battery optimization can block reminders on some devices.",
+        R.string.onboarding_plan_title to R.string.onboarding_plan_body,
+        R.string.onboarding_track_title to R.string.onboarding_track_body,
+        R.string.onboarding_deadlines_title to R.string.onboarding_deadlines_body,
+        R.string.onboarding_statistics_title to R.string.onboarding_statistics_body,
+        R.string.onboarding_notifications_title to R.string.onboarding_notifications_body,
     )
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
@@ -82,7 +86,7 @@ fun OnboardingScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "Routinify",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -92,16 +96,27 @@ fun OnboardingScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(pages[page].first, style = MaterialTheme.typography.headlineSmall)
-                    Text(pages[page].second, style = MaterialTheme.typography.bodyLarge)
-                    Text("${page + 1} / ${pages.size}", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(pages[page].first), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(pages[page].second), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.onboarding_page_counter, page + 1, pages.size),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onFinish) { Text("Skip") }
+                OutlinedButton(onClick = onFinish) { Text(stringResource(R.string.action_skip)) }
                 Button(onClick = { if (page == pages.lastIndex) onFinish() else page += 1 }) {
-                    Text(if (page == pages.lastIndex) "Start" else "Next")
+                    Text(
+                        stringResource(
+                            if (page == pages.lastIndex) {
+                                R.string.action_start
+                            } else {
+                                R.string.action_next
+                            },
+                        ),
+                    )
                 }
             }
         }
@@ -139,9 +154,9 @@ fun DashboardScreen(
             )
         }
         item { SummaryCards(stats = stats) }
-        item { SectionTitle(value = "Today’s tasks") }
+        item { SectionTitle(value = stringResource(R.string.section_today_tasks)) }
         if (todayTasks.isEmpty()) {
-            item { EmptyCard(message = "No tasks for today. Create one with the + button.") }
+            item { EmptyCard(message = stringResource(R.string.empty_today_tasks)) }
         } else {
             items(todayTasks, key = { it.id }) { task ->
                 TaskCard(
@@ -154,23 +169,23 @@ fun DashboardScreen(
                 )
             }
         }
-        item { SectionTitle(value = "Today’s routine occurrences") }
+        item { SectionTitle(value = stringResource(R.string.section_today_occurrences)) }
         if (todayOccurrences.isEmpty()) {
-            item { EmptyCard(message = "No generated routine occurrences for today.") }
+            item { EmptyCard(message = stringResource(R.string.empty_today_occurrences)) }
         } else {
             items(todayOccurrences, key = { it.id }) { occurrence ->
                 val routine = database.routines.firstOrNull { it.id == occurrence.routineId }
                 OccurrenceCard(
                     occurrence = occurrence,
-                    routineName = routine?.name ?: "Routine",
+                    routineName = routine?.name ?: stringResource(R.string.label_routine),
                     onComplete = onCompleteOccurrence,
                     onSubtask = null,
                 )
             }
         }
-        item { SectionTitle(value = "Overdue / missed") }
+        item { SectionTitle(value = stringResource(R.string.section_overdue)) }
         if (overdue.isEmpty()) {
-            item { EmptyCard(message = "No overdue items.") }
+            item { EmptyCard(message = stringResource(R.string.empty_overdue)) }
         } else {
             items(overdue, key = { it.id }) { task ->
                 TaskCard(
@@ -206,7 +221,7 @@ fun TasksScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (tasks.isEmpty()) {
-            item { EmptyCard(message = "No tasks yet. Use + to create your first task.") }
+            item { EmptyCard(message = stringResource(R.string.empty_tasks)) }
         } else {
             items(tasks, key = { it.id }) { task ->
                 TaskCard(
@@ -238,9 +253,9 @@ fun RoutinesScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SectionTitle(value = "Routine definitions") }
+        item { SectionTitle(value = stringResource(R.string.section_routine_definitions)) }
         if (database.routines.isEmpty()) {
-            item { EmptyCard(message = "No routines yet. Use + to create a recurring routine.") }
+            item { EmptyCard(message = stringResource(R.string.empty_routines)) }
         } else {
             items(database.routines, key = { it.id }) { routine ->
                 RoutineCard(
@@ -252,16 +267,16 @@ fun RoutinesScreen(
                 )
             }
         }
-        item { SectionTitle(value = "Generated occurrences") }
+        item { SectionTitle(value = stringResource(R.string.section_generated_occurrences)) }
         val occurrences = database.occurrences.sortedBy { it.scheduledAtEpochMillis }
         if (occurrences.isEmpty()) {
-            item { EmptyCard(message = "No occurrences generated. Tap Generate or create a routine.") }
+            item { EmptyCard(message = stringResource(R.string.empty_generated_occurrences)) }
         } else {
             items(occurrences, key = { it.id }) { occurrence ->
                 val routine = database.routines.firstOrNull { it.id == occurrence.routineId }
                 OccurrenceCard(
                     occurrence = occurrence,
-                    routineName = routine?.name ?: "Routine",
+                    routineName = routine?.name ?: stringResource(R.string.label_routine),
                     onComplete = onCompleteOccurrence,
                     onSubtask = onSubtask,
                 )
@@ -283,39 +298,39 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { SummaryCards(stats = stats) }
-        item { SectionTitle(value = "Detailed statistics") }
+        item { SectionTitle(value = stringResource(R.string.section_detailed_statistics)) }
         item {
             ElevatedCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Done on time: ${stats.doneOnTime}")
-                    Text("Done late: ${stats.doneLate}")
-                    Text("Skipped subtasks: ${stats.skipped}")
-                    Text("Dismissed subtasks: ${stats.dismissed}")
-                    Text("Failure rate: ${stats.failureRate.toInt()}%")
-                    Text("Longest streak: ${stats.longestStreak}")
-                    Text("Paused days: ${stats.pausedDaysCount}")
-                    Text("Average delay: ${stats.averageCompletionDelayMinutes} min")
+                    Text(stringResource(R.string.stats_done_on_time, stats.doneOnTime))
+                    Text(stringResource(R.string.stats_done_late, stats.doneLate))
+                    Text(stringResource(R.string.stats_skipped_subtasks, stats.skipped))
+                    Text(stringResource(R.string.stats_dismissed_subtasks, stats.dismissed))
+                    Text(stringResource(R.string.stats_failure_rate, stats.failureRate.toInt()))
+                    Text(stringResource(R.string.stats_longest_streak, stats.longestStreak))
+                    Text(stringResource(R.string.stats_paused_days, stats.pausedDaysCount))
+                    Text(stringResource(R.string.stats_average_delay, stats.averageCompletionDelayMinutes))
                 }
             }
         }
-        item { SectionTitle(value = "Completion history") }
+        item { SectionTitle(value = stringResource(R.string.section_completion_history)) }
         if (stats.completionHistoryByDate.isEmpty()) {
-            item { EmptyCard(message = "No completed records yet.") }
+            item { EmptyCard(message = stringResource(R.string.empty_completion_history)) }
         } else {
             items(stats.completionHistoryByDate.entries.toList(), key = { it.key }) { entry ->
                 MetricCard(
                     title = entry.key,
-                    value = "${entry.value} completed",
+                    value = stringResource(R.string.metric_completion_history, entry.value),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        item { SectionTitle(value = "Journal / audit log") }
+        item { SectionTitle(value = stringResource(R.string.section_journal_log)) }
         if (database.journalRecords.isEmpty()) {
-            item { EmptyCard(message = "No journal events yet.") }
+            item { EmptyCard(message = stringResource(R.string.empty_journal)) }
         } else {
             items(database.journalRecords.sortedByDescending { it.createdAtEpochMillis }, key = { it.id }) { entry ->
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -333,6 +348,40 @@ fun StatisticsScreen(
                 }
             }
         }
+        item { SectionTitle(value = stringResource(R.string.section_task_versions)) }
+        if (database.taskVersions.isEmpty()) {
+            item { EmptyCard(message = stringResource(R.string.empty_task_versions)) }
+        } else {
+            items(database.taskVersions.sortedByDescending { it.createdAtEpochMillis }.take(10), key = { it.id }) { version ->
+                MetricCard(
+                    title = version.taskId.take(8),
+                    value = stringResource(
+                        R.string.version_history_entry,
+                        version.versionNumber,
+                        RoutinifyEngine.formatDateTime(version.createdAtEpochMillis),
+                        version.changeReason ?: stringResource(R.string.version_reason_unknown),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        item { SectionTitle(value = stringResource(R.string.section_routine_versions)) }
+        if (database.routineVersions.isEmpty()) {
+            item { EmptyCard(message = stringResource(R.string.empty_routine_versions)) }
+        } else {
+            items(database.routineVersions.sortedByDescending { it.createdAtEpochMillis }.take(10), key = { it.id }) { version ->
+                MetricCard(
+                    title = version.routineId.take(8),
+                    value = stringResource(
+                        R.string.version_history_entry,
+                        version.versionNumber,
+                        RoutinifyEngine.formatDateTime(version.createdAtEpochMillis),
+                        version.changeReason ?: stringResource(R.string.version_reason_unknown),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 
@@ -341,12 +390,12 @@ fun HelpScreen(
     modifier: Modifier = Modifier,
 ) {
     val sections = listOf(
-        "Tasks" to "One-time items with optional nested subtasks. Complete required subtasks before completing the parent task.",
-        "Routines" to "Recurring definitions generate separate occurrences. Editing a routine creates a new version and does not rewrite old history.",
-        "Deadlines" to "Deadlines may be disabled or relative after schedule. Missed items can still be completed as done late.",
-        "Statistics" to "Statistics are calculated from completion records, occurrence records, pause periods, and journal history.",
-        "Notifications" to "Reminders use local alarms with a scheduling window to reduce battery impact and avoid duplicate scheduling.",
-        "Backup" to "Backups include tasks, versions, routines, occurrences, completion records, journal, settings, policies, and pause periods. Cache is excluded.",
+        R.string.help_tasks_title to R.string.help_tasks_body,
+        R.string.help_routines_title to R.string.help_routines_body,
+        R.string.help_deadlines_title to R.string.help_deadlines_body,
+        R.string.help_statistics_title to R.string.help_statistics_body,
+        R.string.help_notifications_title to R.string.help_notifications_body,
+        R.string.help_backup_title to R.string.help_backup_body,
     )
     LazyColumn(
         modifier = modifier
@@ -360,8 +409,8 @@ fun HelpScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(section.first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(section.second)
+                    Text(stringResource(section.first), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(section.second))
                 }
             }
         }
@@ -397,17 +446,19 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Do Not Disturb", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Open system DND settings when configuration is needed. App quiet hours can suppress non-critical reminders.")
+                    Text(stringResource(R.string.settings_dnd_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_dnd_body))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenDndSettings) { Text("Open DND") }
+                        Button(onClick = onOpenDndSettings) { Text(stringResource(R.string.action_open_dnd)) }
                         OutlinedButton(onClick = onQuietHoursToggle) {
                             Text(
-                                if (database.userSettings.quietHoursEnabled) {
-                                    "Disable quiet hours"
-                                } else {
-                                    "Enable quiet hours"
-                                },
+                                stringResource(
+                                    if (database.userSettings.quietHoursEnabled) {
+                                        R.string.action_disable_quiet_hours
+                                    } else {
+                                        R.string.action_enable_quiet_hours
+                                    },
+                                ),
                             )
                         }
                     }
@@ -420,11 +471,11 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Backup and restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Backups include app data except cache and temporary files. Restore validates cross-references before saving.")
+                    Text(stringResource(R.string.settings_backup_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_backup_body))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onCreateBackup) { Text("Create backup") }
-                        OutlinedButton(onClick = onRestoreBackup) { Text("Restore latest") }
+                        Button(onClick = onCreateBackup) { Text(stringResource(R.string.action_create_backup)) }
+                        OutlinedButton(onClick = onRestoreBackup) { Text(stringResource(R.string.action_restore_latest)) }
                     }
                 }
             }
@@ -435,13 +486,13 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Storage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Tasks: ${database.tasks.size}")
-                    Text("Task versions: ${database.taskVersions.size}")
-                    Text("Routines: ${database.routines.size}")
-                    Text("Routine versions: ${database.routineVersions.size}")
-                    Text("Occurrences: ${database.occurrences.size}")
-                    Text("Journal records: ${database.journalRecords.size}")
+                    Text(stringResource(R.string.settings_storage_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_storage_tasks, database.tasks.size))
+                    Text(stringResource(R.string.settings_storage_task_versions, database.taskVersions.size))
+                    Text(stringResource(R.string.settings_storage_routines, database.routines.size))
+                    Text(stringResource(R.string.settings_storage_routine_versions, database.routineVersions.size))
+                    Text(stringResource(R.string.settings_storage_occurrences, database.occurrences.size))
+                    Text(stringResource(R.string.settings_storage_journal_records, database.journalRecords.size))
                 }
             }
         }
@@ -458,11 +509,11 @@ private fun QuickActionsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Fast planning", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Create a one-time task or a recurring routine. Destructive changes are archived or journaled.")
+            Text(stringResource(R.string.quick_actions_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.quick_actions_body))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onCreateTask) { Text("New task") }
-                OutlinedButton(onClick = onCreateRoutine) { Text("New routine") }
+                Button(onClick = onCreateTask) { Text(stringResource(R.string.action_new_task)) }
+                OutlinedButton(onClick = onCreateRoutine) { Text(stringResource(R.string.action_new_routine)) }
             }
         }
     }
@@ -477,15 +528,15 @@ private fun SummaryCards(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MetricCard("Completed", stats.totalCompleted.toString(), Modifier.weight(1f))
-            MetricCard("Missed", stats.totalMissed.toString(), Modifier.weight(1f))
+            MetricCard(stringResource(R.string.summary_completed), stats.totalCompleted.toString(), Modifier.weight(1f))
+            MetricCard(stringResource(R.string.summary_missed), stats.totalMissed.toString(), Modifier.weight(1f))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MetricCard("Success", "${stats.successRate.toInt()}%", Modifier.weight(1f))
-            MetricCard("Streak", stats.currentStreak.toString(), Modifier.weight(1f))
+            MetricCard(stringResource(R.string.summary_success), "${stats.successRate.toInt()}%", Modifier.weight(1f))
+            MetricCard(stringResource(R.string.summary_streak), stats.currentStreak.toString(), Modifier.weight(1f))
         }
     }
 }
@@ -534,13 +585,13 @@ private fun TaskCard(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (task.status == ItemStatus.PENDING || task.status == ItemStatus.MISSED) {
-                    Button(onClick = { onComplete(task.id) }) { Text("Complete") }
+                    Button(onClick = { onComplete(task.id) }) { Text(stringResource(R.string.action_complete)) }
                 } else {
-                    OutlinedButton(onClick = { onReopen(task.id) }) { Text("Reopen") }
+                    OutlinedButton(onClick = { onReopen(task.id) }) { Text(stringResource(R.string.action_reopen)) }
                 }
                 if (onEdit != null) {
-                    OutlinedButton(onClick = { onEdit(task) }) { Text("Edit") }
-                    OutlinedButton(onClick = { onDelete(task.id) }) { Text("Archive") }
+                    OutlinedButton(onClick = { onEdit(task) }) { Text(stringResource(R.string.action_edit)) }
+                    OutlinedButton(onClick = { onDelete(task.id) }) { Text(stringResource(R.string.action_archive)) }
                 }
             }
         }
@@ -571,7 +622,14 @@ private fun RoutineCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text("${routine.recurrenceRule.frequency.name.lowercase()} · v$versionCount · starts ${RoutinifyEngine.formatDateTime(routine.startAtEpochMillis)}")
+                    Text(
+                        stringResource(
+                            R.string.routine_header,
+                            recurrenceLabel(routine.recurrenceRule.frequency),
+                            versionCount,
+                            RoutinifyEngine.formatDateTime(routine.startAtEpochMillis),
+                        ),
+                    )
                 }
                 StatusChip(status = if (routine.paused) ItemStatus.PAUSED else routine.status)
             }
@@ -584,11 +642,11 @@ private fun RoutineCard(
                 onSubtask = null,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onEdit(routine) }) { Text("Edit") }
+                OutlinedButton(onClick = { onEdit(routine) }) { Text(stringResource(R.string.action_edit)) }
                 if (routine.paused) {
-                    Button(onClick = { onResume(routine.id) }) { Text("Resume") }
+                    Button(onClick = { onResume(routine.id) }) { Text(stringResource(R.string.action_resume)) }
                 } else {
-                    OutlinedButton(onClick = { onPause(routine.id) }) { Text("Pause 7d") }
+                    OutlinedButton(onClick = { onPause(routine.id) }) { Text(stringResource(R.string.action_pause_week)) }
                 }
             }
         }
@@ -615,7 +673,7 @@ private fun OccurrenceCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(routineName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(RoutinifyEngine.formatDateTime(occurrence.scheduledAtEpochMillis))
-                    Text("version: ${occurrence.routineVersionId.take(8)}")
+                    Text(stringResource(R.string.occurrence_version, occurrence.routineVersionId.take(8)))
                 }
                 StatusChip(status = occurrence.status)
             }
@@ -625,7 +683,7 @@ private fun OccurrenceCard(
                 onSubtask = onSubtask,
             )
             if (occurrence.status == ItemStatus.PENDING || occurrence.status == ItemStatus.MISSED) {
-                Button(onClick = { onComplete(occurrence.id) }) { Text("Complete occurrence") }
+                Button(onClick = { onComplete(occurrence.id) }) { Text(stringResource(R.string.action_complete_occurrence)) }
             }
         }
     }
@@ -640,7 +698,7 @@ private fun SubtaskList(
 ) {
     if (subtasks.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Subtasks", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.section_subtasks), style = MaterialTheme.typography.labelLarge)
         subtasks.forEach { subtask ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -651,7 +709,7 @@ private fun SubtaskList(
                     Text("• ${subtask.name}", modifier = Modifier.weight(1f))
                     AssistChip(
                         onClick = {},
-                        label = { Text(subtask.status.name.lowercase()) },
+                        label = { Text(stringResource(subtask.status.labelResId())) },
                     )
                 }
                 if (onSubtask != null && subtask.status == SubtaskStatus.PENDING) {
@@ -659,9 +717,9 @@ private fun SubtaskList(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DONE) }) { Text("Done") }
-                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.SKIPPED) }) { Text("Skip") }
-                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DISMISSED) }) { Text("Dismiss") }
+                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DONE) }) { Text(stringResource(R.string.action_done)) }
+                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.SKIPPED) }) { Text(stringResource(R.string.action_skip)) }
+                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DISMISSED) }) { Text(stringResource(R.string.action_dismiss)) }
                     }
                 }
             }
@@ -681,9 +739,9 @@ fun BatteryStatusCard(
         BatteryOptimizationCard.GREEN -> CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     }
     val message = when (card) {
-        BatteryOptimizationCard.RED -> "Optimization appears enabled and power saving is active. Notifications may be blocked."
-        BatteryOptimizationCard.YELLOW -> "Optimization status is enabled, balanced, restricted, optimized, or uncertain. Device OEM behavior may vary."
-        BatteryOptimizationCard.GREEN -> "Battery optimization is disabled or unrestricted for this app."
+        BatteryOptimizationCard.RED -> stringResource(R.string.battery_red_body)
+        BatteryOptimizationCard.YELLOW -> stringResource(R.string.battery_yellow_body)
+        BatteryOptimizationCard.GREEN -> stringResource(R.string.battery_green_body)
     }
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
@@ -693,9 +751,9 @@ fun BatteryStatusCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Battery optimization", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.battery_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(message)
-            OutlinedButton(onClick = onOpenBatterySettings) { Text("Manage battery settings") }
+            OutlinedButton(onClick = onOpenBatterySettings) { Text(stringResource(R.string.action_manage_battery_settings)) }
         }
     }
 }
@@ -706,7 +764,7 @@ private fun StatusChip(
 ) {
     AssistChip(
         onClick = {},
-        label = { Text(status.name.lowercase().replace('_', ' ')) },
+        label = { Text(stringResource(status.labelResId())) },
     )
 }
 
@@ -756,4 +814,33 @@ private fun RoutinifyPreview() {
     RoutinifyTheme {
         HelpScreen()
     }
+}
+
+@StringRes
+private fun ItemStatus.labelResId(): Int = when (this) {
+    ItemStatus.PENDING -> R.string.status_pending
+    ItemStatus.DONE -> R.string.status_done
+    ItemStatus.DONE_LATE -> R.string.status_done_late
+    ItemStatus.MISSED -> R.string.status_missed
+    ItemStatus.SKIPPED -> R.string.status_skipped
+    ItemStatus.DISMISSED -> R.string.status_dismissed
+    ItemStatus.PAUSED -> R.string.status_paused
+    ItemStatus.ARCHIVED -> R.string.status_archived
+    ItemStatus.DELETED -> R.string.status_deleted
+}
+
+@StringRes
+private fun SubtaskStatus.labelResId(): Int = when (this) {
+    SubtaskStatus.PENDING -> R.string.status_pending
+    SubtaskStatus.DONE -> R.string.status_done
+    SubtaskStatus.SKIPPED -> R.string.status_skipped
+    SubtaskStatus.MISSED -> R.string.status_missed
+    SubtaskStatus.DISMISSED -> R.string.status_dismissed
+}
+
+@Composable
+private fun recurrenceLabel(frequency: RecurrenceFrequency): String = when (frequency) {
+    RecurrenceFrequency.DAILY -> stringResource(R.string.frequency_daily)
+    RecurrenceFrequency.WEEKLY -> stringResource(R.string.frequency_weekly)
+    RecurrenceFrequency.MONTHLY -> stringResource(R.string.frequency_monthly)
 }

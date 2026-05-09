@@ -19,7 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 
@@ -35,7 +37,7 @@ fun EditorDialogHost(
 ) {
     when (editorTarget) {
         EditorTarget.NewTask -> TaskEditorDialog(
-            title = "Create task",
+            title = stringResource(R.string.dialog_create_task_title),
             onDismiss = onDismiss,
             onSave = onCreateTask,
         )
@@ -43,7 +45,7 @@ fun EditorDialogHost(
             val task = database.tasks.firstOrNull { it.id == editorTarget.id }
             if (task != null) {
                 TaskEditorDialog(
-                    title = "Edit task",
+                    title = stringResource(R.string.dialog_edit_task_title),
                     initialName = task.name,
                     initialDescription = task.description,
                     initialSchedule = RoutinifyEngine.formatDateTime(task.scheduledAtEpochMillis),
@@ -57,7 +59,7 @@ fun EditorDialogHost(
             }
         }
         EditorTarget.NewRoutine -> RoutineEditorDialog(
-            title = "Create routine",
+            title = stringResource(R.string.dialog_create_routine_title),
             onDismiss = onDismiss,
             onSave = onCreateRoutine,
         )
@@ -65,7 +67,7 @@ fun EditorDialogHost(
             val routine = database.routines.firstOrNull { it.id == editorTarget.id }
             if (routine != null) {
                 RoutineEditorDialog(
-                    title = "Edit routine",
+                    title = stringResource(R.string.dialog_edit_routine_title),
                     initialName = routine.name,
                     initialDescription = routine.description,
                     initialSchedule = RoutinifyEngine.formatDateTime(routine.startAtEpochMillis),
@@ -98,17 +100,18 @@ fun TaskEditorDialog(
     initialDescription: String = "",
     initialSchedule: String = RoutinifyEngine.formatDateTime(System.currentTimeMillis() + 60L * 60L * 1000L),
     initialSubtasks: String = "",
-    initialDeadline: String = "120",
+    initialDeadline: String = "",
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String) -> Unit,
 ) {
+    val defaultDeadline = stringResource(R.string.editor_default_task_deadline)
     BasicEditorDialog(
         title = title,
         initialName = initialName,
         initialDescription = initialDescription,
         initialSchedule = initialSchedule,
         initialSubtasks = initialSubtasks,
-        initialDeadline = initialDeadline,
+        initialDeadline = initialDeadline.ifBlank { defaultDeadline },
         showFrequency = false,
         onDismiss = onDismiss,
         onSave = { name, description, schedule, subtasks, _, deadline ->
@@ -123,20 +126,23 @@ fun RoutineEditorDialog(
     initialName: String = "",
     initialDescription: String = "",
     initialSchedule: String = RoutinifyEngine.formatDateTime(System.currentTimeMillis() + 60L * 60L * 1000L),
-    initialSubtasks: String = "load clothes\nenable washing machine\nhang clothes",
-    initialFrequency: String = "daily",
-    initialDeadline: String = "240",
+    initialSubtasks: String = "",
+    initialFrequency: String = "",
+    initialDeadline: String = "",
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String) -> Unit,
 ) {
+    val defaultSubtasks = stringResource(R.string.editor_default_routine_subtasks)
+    val defaultFrequency = stringResource(R.string.editor_default_frequency_daily)
+    val defaultDeadline = stringResource(R.string.editor_default_routine_deadline)
     BasicEditorDialog(
         title = title,
         initialName = initialName,
         initialDescription = initialDescription,
         initialSchedule = initialSchedule,
-        initialSubtasks = initialSubtasks,
-        initialFrequency = initialFrequency,
-        initialDeadline = initialDeadline,
+        initialSubtasks = initialSubtasks.ifBlank { defaultSubtasks },
+        initialFrequency = initialFrequency.ifBlank { defaultFrequency },
+        initialDeadline = initialDeadline.ifBlank { defaultDeadline },
         showFrequency = true,
         onDismiss = onDismiss,
         onSave = onSave,
@@ -174,53 +180,63 @@ private fun BasicEditorDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name *") },
+                    label = { Text(stringResource(R.string.label_name_required)) },
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description") },
+                    label = { Text(stringResource(R.string.label_description)) },
                 )
                 OutlinedTextField(
                     value = schedule,
                     onValueChange = { schedule = it },
-                    label = { Text("Date and time: yyyy-MM-dd HH:mm *") },
+                    label = { Text(stringResource(R.string.label_schedule_required)) },
                     singleLine = true,
                 )
                 if (showFrequency) {
                     OutlinedTextField(
                         value = frequency,
                         onValueChange = { frequency = it },
-                        label = { Text("Frequency: daily, weekly, monthly") },
+                        label = { Text(stringResource(R.string.label_frequency)) },
                         singleLine = true,
                     )
                 }
                 OutlinedTextField(
                     value = subtasks,
                     onValueChange = { subtasks = it },
-                    label = { Text(if (showFrequency) "Subtasks *" else "Subtasks") },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (showFrequency) {
+                                    R.string.label_subtasks_required
+                                } else {
+                                    R.string.label_subtasks_optional
+                                },
+                            ),
+                        )
+                    },
                     minLines = 3,
                 )
                 OutlinedTextField(
                     value = deadline,
                     onValueChange = { deadline = it },
-                    label = { Text("Deadline minutes after schedule. Empty = disabled") },
+                    label = { Text(stringResource(R.string.label_deadline)) },
                     singleLine = true,
                 )
                 Text(
-                    text = "Every edit creates a new immutable version. Completion history keeps references to the old version.",
+                    text = stringResource(R.string.editor_version_note),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
         confirmButton = {
             Button(onClick = { onSave(name, description, schedule, subtasks, frequency, deadline) }) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
@@ -233,15 +249,41 @@ fun BatteryOptimizationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDecline,
-        title = { Text("Battery optimization") },
+        title = { Text(stringResource(R.string.dialog_battery_title)) },
         text = {
-            Text("For reliable reminders, disable battery optimization for this app where supported. Some devices may still show an optimized or restricted state depending on OEM rules.")
+            Text(stringResource(R.string.dialog_battery_body))
         },
-        confirmButton = { Button(onClick = onAccept) { Text("Accept") } },
+        confirmButton = { Button(onClick = onAccept) { Text(stringResource(R.string.action_accept)) } },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDecline) { Text("Decline") }
-                TextButton(onClick = onDoNotShowAgain) { Text("Do not show again") }
+                TextButton(onClick = onDecline) { Text(stringResource(R.string.action_decline)) }
+                TextButton(onClick = onDoNotShowAgain) { Text(stringResource(R.string.action_do_not_show_again)) }
+            }
+        },
+    )
+}
+
+@Composable
+fun ConfirmActionDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    dismissLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(dismissLabel)
             }
         },
     )
