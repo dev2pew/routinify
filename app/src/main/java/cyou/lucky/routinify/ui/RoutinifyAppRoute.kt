@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddTask
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -20,7 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
@@ -28,9 +30,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +55,7 @@ import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
+import kotlinx.coroutines.launch
 
 private sealed interface ConfirmationAction {
     data class ArchiveTask(val taskId: String) : ConfirmationAction
@@ -129,7 +134,7 @@ fun RoutinifyAppContent(
     onSuppressBatteryPrompt: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onRequestIgnoreBatteryOptimization: () -> Unit,
-    onOpenDndSettings: () -> Unit,
+    onOpenDndSettings: () -> Boolean,
     onGenerateNextMonthOccurrences: () -> Unit,
     onCompleteTask: (String) -> Unit,
     onCompleteOccurrence: (String) -> Unit,
@@ -155,9 +160,11 @@ fun RoutinifyAppContent(
     var confirmationAction by remember { mutableStateOf<ConfirmationAction?>(null) }
     var showBatteryDialog by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
+    val coroutineScope = rememberCoroutineScope()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = AppDestination.fromDestination(navBackStackEntry?.destination)
     val helpRouteVisible = navBackStackEntry?.destination?.hasRoute<HelpRoute>() == true
+    val dndUnavailableMessage = stringResource(R.string.message_dnd_settings_unavailable)
     val createBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -235,8 +242,11 @@ fun RoutinifyAppContent(
                         },
                         actions = {
                             if (!helpRouteVisible && currentDestination == AppDestination.ROUTINES) {
-                                TextButton(onClick = onGenerateNextMonthOccurrences) {
-                                    Text(stringResource(R.string.action_generate))
+                                IconButton(onClick = onGenerateNextMonthOccurrences) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Autorenew,
+                                        contentDescription = stringResource(R.string.action_generate),
+                                    )
                                 }
                             }
                         },
@@ -260,7 +270,10 @@ fun RoutinifyAppContent(
                                 }
                             },
                         ) {
-                            Text(stringResource(R.string.action_add))
+                            Icon(
+                                imageVector = fabAction.icon,
+                                contentDescription = null,
+                            )
                         }
                     }
                 },
@@ -313,7 +326,13 @@ fun RoutinifyAppContent(
                                 batteryCard = batteryCard,
                                 onOpenHelp = { navController.navigate(HelpRoute) },
                                 onOpenBatterySettings = onOpenBatterySettings,
-                                onOpenDndSettings = onOpenDndSettings,
+                                onOpenDndSettings = {
+                                    if (!onOpenDndSettings()) {
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(dndUnavailableMessage)
+                                        }
+                                    }
+                                },
                                 onQuietHoursToggle = onQuietHoursToggle,
                                 onThemeModeChange = onThemeModeChange,
                                 onDynamicColorChange = onDynamicColorChange,
@@ -390,12 +409,13 @@ fun RoutinifyAppContent(
 
 private data class FabAction(
     val contentDescriptionResId: Int,
+    val icon: ImageVector,
 )
 
 private fun AppDestination.fabAction(): FabAction? = when (this) {
     AppDestination.DASHBOARD,
-    AppDestination.TASKS -> FabAction(R.string.action_new_task)
-    AppDestination.ROUTINES -> FabAction(R.string.action_new_routine)
+    AppDestination.TASKS -> FabAction(R.string.action_new_task, Icons.Rounded.AddTask)
+    AppDestination.ROUTINES -> FabAction(R.string.action_new_routine, Icons.Rounded.EventRepeat)
     AppDestination.STATS,
     AppDestination.SETTINGS -> null
 }
@@ -426,12 +446,6 @@ private fun requestIgnoreBatteryOptimization(context: Context) {
 
 private fun openBatteryOptimizationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
-}
-
-private fun openDndSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }

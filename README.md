@@ -22,10 +22,16 @@ Routinify is a Kotlin Android app for one-time tasks, recurring routines, histor
 ## UX Highlights
 
 - First-launch onboarding now supports both swipe navigation and explicit back/next actions.
+- The onboarding layout now clears the status bar and bottom system navigation areas on first launch.
+- Generic app chrome uses icon-only actions, while labels remain available through accessibility content descriptions.
 - Task and routine editors use Material 3 date and time pickers instead of raw text-only scheduling.
 - Relative timestamps are shown alongside formatted absolute date/time values.
 - Settings owns theme controls, help access, dynamic color, and backup/export actions.
-- Routine history is opened from each routine card, and compact subtask chips keep dense content readable.
+- Routine cards expose the current actionable occurrence directly, so subtask status changes do not require opening History first.
+- Routine history opens from each routine card, defaults to oldest-first ordering, supports a reversible sort action, and scrolls to today when possible.
+- Subtask chips open an action menu on tap and reset back to pending on long press when a status needs to be undone.
+- The statistics screen now includes a status ring, recent completion bars, and a monthly heatmap in addition to the journal and version history.
+- Do Not Disturb now targets user-facing system DND settings first and falls back safely if the device does not expose that screen.
 
 ## Storage And Backup
 

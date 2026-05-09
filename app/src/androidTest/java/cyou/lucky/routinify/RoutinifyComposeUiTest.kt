@@ -11,19 +11,26 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.DeadlinePolicy
+import cyou.lucky.routinify.domain.ItemStatus
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RecurrenceRule
+import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.UserSettings
 import cyou.lucky.routinify.ui.DashboardScreen
 import cyou.lucky.routinify.ui.OnboardingScreen
 import cyou.lucky.routinify.ui.RoutinifyAppContent
+import cyou.lucky.routinify.ui.RoutinesScreen
 import cyou.lucky.routinify.ui.TasksScreen
+import cyou.lucky.routinify.ui.formatDisplayDateTime
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -137,6 +144,155 @@ class RoutinifyComposeUiTest {
     }
 
     @Test
+    fun routineCardExposesCurrentOccurrenceSubtasksWithoutOpeningHistory() {
+        val resources = composeRule.activity.resources
+        var capturedOwnerId: String? = null
+        var capturedStatus: SubtaskStatus? = null
+        val database = seededDatabase()
+        val subtaskDescription = resources.getString(
+            R.string.subtask_chip_description,
+            "Warm up",
+            resources.getString(R.string.status_pending),
+        )
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                RoutinesScreen(
+                    database = database,
+                    onEdit = {},
+                    onCompleteOccurrence = {},
+                    onSubtask = { ownerId, _, status ->
+                        capturedOwnerId = ownerId
+                        capturedStatus = status
+                    },
+                    onPause = {},
+                    onResume = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(resources.getString(R.string.section_current_occurrence))
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(subtaskDescription).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_done)).performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(database.occurrences.single().id, capturedOwnerId)
+            assertEquals(SubtaskStatus.DONE, capturedStatus)
+        }
+    }
+
+    @Test
+    fun taskSubtaskLongPressResetsToPending() {
+        val resources = composeRule.activity.resources
+        var capturedStatus: SubtaskStatus? = null
+        val created = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Fold laundry",
+            description = "Finish the basket",
+            scheduledAtEpochMillis = System.currentTimeMillis() + 60_000,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("Fold towels")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val subtaskId = created.tasks.single().subtasks.single().id
+        val marked = RoutinifyEngine.markSubtask(
+            database = created,
+            ownerId = created.tasks.single().id,
+            subtaskId = subtaskId,
+            status = SubtaskStatus.DONE,
+            isOccurrence = false,
+        )
+        val doneDescription = resources.getString(
+            R.string.subtask_chip_description,
+            "Fold towels",
+            resources.getString(R.string.status_done),
+        )
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                TasksScreen(
+                    database = marked,
+                    onEdit = {},
+                    onComplete = {},
+                    onReopen = {},
+                    onDelete = {},
+                    onSubtask = { _, _, status -> capturedStatus = status },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(doneDescription)
+            .performTouchInput { longClick() }
+
+        composeRule.runOnIdle {
+            assertEquals(SubtaskStatus.PENDING, capturedStatus)
+        }
+    }
+
+    @Test
+    fun routineHistoryDialogDefaultsToAscendingAndCanReverseSort() {
+        val resources = composeRule.activity.resources
+        val database = seededDatabaseWithHistory()
+        val ordered = database.occurrences.sortedBy { it.scheduledAtEpochMillis }
+        val oldest = formatDisplayDateTime(ordered.first().scheduledAtEpochMillis)
+        val newest = formatDisplayDateTime(ordered.last().scheduledAtEpochMillis)
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                RoutinesScreen(
+                    database = database,
+                    onEdit = {},
+                    onCompleteOccurrence = {},
+                    onSubtask = { _, _, _ -> },
+                    onPause = {},
+                    onResume = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(resources.getString(R.string.action_history)).performClick()
+
+        val oldestTop = composeRule.onNodeWithText(oldest).fetchSemanticsNode().boundsInRoot.top
+        val newestTop = composeRule.onNodeWithText(newest).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(oldestTop < newestTop)
+
+        composeRule.onNodeWithContentDescription(
+            resources.getString(R.string.action_sort_newest_first),
+        ).performClick()
+
+        val oldestTopAfter = composeRule.onNodeWithText(oldest).fetchSemanticsNode().boundsInRoot.top
+        val newestTopAfter = composeRule.onNodeWithText(newest).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(newestTopAfter < oldestTopAfter)
+    }
+
+    @Test
+    fun routineHistoryDialogAutoScrollsToTodayOccurrence() {
+        val database = seededDatabaseWithLongHistory()
+        val todayOccurrence = database.occurrences.single {
+            it.id == "today-occurrence"
+        }
+        val todayLabel = formatDisplayDateTime(todayOccurrence.scheduledAtEpochMillis)
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                RoutinesScreen(
+                    database = database,
+                    onEdit = {},
+                    onCompleteOccurrence = {},
+                    onSubtask = { _, _, _ -> },
+                    onPause = {},
+                    onResume = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_history))
+            .performClick()
+        composeRule.onNodeWithText(todayLabel).assertIsDisplayed()
+    }
+
+    @Test
     fun appShellNavigatesBetweenCoreSections() {
         val resources = composeRule.activity.resources
         val database = seededDatabase()
@@ -151,7 +307,7 @@ class RoutinifyComposeUiTest {
                     onSuppressBatteryPrompt = {},
                     onOpenBatterySettings = {},
                     onRequestIgnoreBatteryOptimization = {},
-                    onOpenDndSettings = {},
+                    onOpenDndSettings = { true },
                     onGenerateNextMonthOccurrences = {},
                     onCompleteTask = {},
                     onCompleteOccurrence = {},
@@ -181,12 +337,14 @@ class RoutinifyComposeUiTest {
         composeRule.onNodeWithText(resources.getString(R.string.nav_tasks)).performClick()
         composeRule.onNodeWithText("Laundry").assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.action_archive)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_new_task))
+            .assertIsDisplayed()
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_routines)).performClick()
         composeRule.onNodeWithText("Morning run").assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_generate))
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_generate))
             .assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_history))
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_new_routine))
             .assertIsDisplayed()
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_settings)).performClick()
@@ -238,6 +396,68 @@ class RoutinifyComposeUiTest {
             fromEpochMillis = now,
             toEpochMillis = now + 24L * 60L * 60L * 1000L,
             at = now,
+        )
+    }
+
+    private fun seededDatabaseWithHistory(): RoutinifyDatabase {
+        val now = System.currentTimeMillis()
+        val start = now - 2L * 24L * 60L * 60L * 1000L
+        val withRoutine = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(
+                userSettings = UserSettings(
+                    onboardingCompleted = true,
+                    batteryPromptSuppressed = true,
+                ),
+            ),
+            name = "Morning run",
+            description = "Stretch and jog",
+            recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("Warm up")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        return RoutinifyEngine.generateOccurrences(
+            database = withRoutine,
+            fromEpochMillis = start,
+            toEpochMillis = now + 2L * 24L * 60L * 60L * 1000L,
+            at = now,
+        )
+    }
+
+    private fun seededDatabaseWithLongHistory(): RoutinifyDatabase {
+        val now = System.currentTimeMillis()
+        val start = now - 12L * 24L * 60L * 60L * 1000L
+        val withRoutine = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(
+                userSettings = UserSettings(
+                    onboardingCompleted = true,
+                    batteryPromptSuppressed = true,
+                ),
+            ),
+            name = "Morning run",
+            description = "Stretch and jog",
+            recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("Warm up")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val generated = RoutinifyEngine.generateOccurrences(
+            database = withRoutine,
+            fromEpochMillis = start,
+            toEpochMillis = now + 12L * 24L * 60L * 60L * 1000L,
+            at = now,
+        )
+        val todayOccurrence = generated.occurrences.minBy { kotlin.math.abs(it.scheduledAtEpochMillis - now) }
+        return generated.copy(
+            occurrences = generated.occurrences.map { occurrence ->
+                if (occurrence.id == todayOccurrence.id) {
+                    occurrence.copy(id = "today-occurrence")
+                } else {
+                    occurrence
+                }
+            },
         )
     }
 }
