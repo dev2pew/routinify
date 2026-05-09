@@ -1,0 +1,89 @@
+package cyou.lucky.routinify
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import cyou.lucky.routinify.data.RoutinifyRepository
+import cyou.lucky.routinify.domain.DeadlinePolicy
+import cyou.lucky.routinify.domain.NotificationPolicy
+import cyou.lucky.routinify.domain.RoutinifyDatabase
+import cyou.lucky.routinify.domain.RoutinifyEngine
+import java.io.File
+import java.io.FileOutputStream
+import java.io.ObjectOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class RoutinifyRepositoryAndroidTest {
+    private val appContext = InstrumentationRegistry.getInstrumentation().targetContext
+    private val repository = RoutinifyRepository(appContext)
+
+    @Before
+    fun setUp() = runBlocking {
+        cleanupFiles()
+        repository.save(RoutinifyDatabase())
+    }
+
+    @After
+    fun tearDown() = runBlocking {
+        repository.save(RoutinifyDatabase())
+        cleanupFiles()
+    }
+
+    @Test
+    fun loadImportsLegacyBinaryWhenStructuredStoreIsEmpty() = runBlocking {
+        val legacyDatabase = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Legacy task",
+            description = "Migrated from binary storage",
+            scheduledAtEpochMillis = System.currentTimeMillis() + 60_000,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        ObjectOutputStream(FileOutputStream(File(appContext.filesDir, "routinify-data.bin"))).use { stream ->
+            stream.writeObject(legacyDatabase)
+        }
+
+        val loaded = repository.load()
+
+        assertEquals("Legacy task", loaded.tasks.single().name)
+        assertTrue(loaded.journalRecords.any { it.eventType == "legacy import" })
+    }
+
+    @Test
+    fun createAndRestoreBackupRoundTripsJsonSnapshot() = runBlocking {
+        val created = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Backup task",
+            description = "Stored in JSON backup",
+            scheduledAtEpochMillis = System.currentTimeMillis() + 60_000,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        repository.save(created)
+        repository.createBackup(created)
+        repository.save(RoutinifyDatabase())
+
+        val restored = repository.restoreBackup()
+
+        assertEquals("Backup task", restored.tasks.single().name)
+        assertTrue(File(appContext.filesDir, "routinify-backup.json").exists())
+    }
+
+    private fun cleanupFiles() {
+        listOf(
+            "routinify-data.bin",
+            "routinify-backup.bin",
+            "routinify-backup.json",
+        ).forEach { name ->
+            File(appContext.filesDir, name).takeIf(File::exists)?.delete()
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<resources>
+    <plurals name="metric_completion_history">
+        <item quantity="one">%1$d completed</item>
+        <item quantity="other">%1$d completed</item>
+    </plurals>
+</resources>

@@ -79,7 +79,6 @@
     <string name="stats_average_delay">Average delay: %1$d min</string>
     <string name="section_completion_history">Completion history</string>
     <string name="empty_completion_history">No completed records yet.</string>
-    <string name="metric_completion_history">%1$d completed</string>
     <string name="section_journal_log">Journal / audit log</string>
     <string name="empty_journal">No journal events yet.</string>
     <string name="section_task_versions">Recent task versions</string>

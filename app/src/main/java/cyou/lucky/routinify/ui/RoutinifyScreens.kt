@@ -26,11 +26,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,7 +72,7 @@ fun OnboardingScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by rememberSaveable { mutableStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     val pages = listOf(
         R.string.onboarding_plan_title to R.string.onboarding_plan_body,
         R.string.onboarding_track_title to R.string.onboarding_track_body,
@@ -323,7 +325,7 @@ fun StatisticsScreen(
             items(stats.completionHistoryByDate.entries.toList(), key = { it.key }) { entry ->
                 MetricCard(
                     title = entry.key,
-                    value = stringResource(R.string.metric_completion_history, entry.value),
+                    value = pluralStringResource(R.plurals.metric_completion_history, entry.value, entry.value),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
