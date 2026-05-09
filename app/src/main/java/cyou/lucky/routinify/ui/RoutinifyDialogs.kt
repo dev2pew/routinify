@@ -3,8 +3,6 @@ package cyou.lucky.routinify.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -41,6 +39,7 @@ fun EditorDialogHost(
             onDismiss = onDismiss,
             onSave = onCreateTask,
         )
+
         is EditorTarget.EditTask -> {
             val task = database.tasks.firstOrNull { it.id == editorTarget.id }
             if (task != null) {
@@ -58,11 +57,13 @@ fun EditorDialogHost(
                 )
             }
         }
+
         EditorTarget.NewRoutine -> RoutineEditorDialog(
             title = stringResource(R.string.dialog_create_routine_title),
             onDismiss = onDismiss,
             onSave = onCreateRoutine,
         )
+
         is EditorTarget.EditRoutine -> {
             val routine = database.routines.firstOrNull { it.id == editorTarget.id }
             if (routine != null) {
@@ -89,6 +90,7 @@ fun EditorDialogHost(
                 )
             }
         }
+
         null -> Unit
     }
 }
@@ -231,7 +233,16 @@ private fun BasicEditorDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(name, description, schedule, subtasks, frequency, deadline) }) {
+            Button(onClick = {
+                onSave(
+                    name,
+                    description,
+                    schedule,
+                    subtasks,
+                    frequency,
+                    deadline
+                )
+            }) {
                 Text(stringResource(R.string.action_save))
             }
         },

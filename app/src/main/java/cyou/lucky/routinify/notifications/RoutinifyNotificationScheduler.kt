@@ -18,9 +18,9 @@ import cyou.lucky.routinify.R
 import cyou.lucky.routinify.data.RoutinifyRepository
 import cyou.lucky.routinify.domain.ItemStatus
 import cyou.lucky.routinify.domain.NotificationPolicy
+import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.TaskDefinition
-import cyou.lucky.routinify.domain.RoutineOccurrence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,7 +47,12 @@ object RoutinifyNotificationScheduler {
         )
     }
 
-    fun scheduleOccurrence(context: Context, occurrence: RoutineOccurrence, routineName: String, policy: NotificationPolicy) {
+    fun scheduleOccurrence(
+        context: Context,
+        occurrence: RoutineOccurrence,
+        routineName: String,
+        policy: NotificationPolicy
+    ) {
         if (occurrence.status != ItemStatus.PENDING) return
         schedule(
             context = context,
@@ -66,7 +71,8 @@ object RoutinifyNotificationScheduler {
         val database = runBlocking { RoutinifyRepository(context).load() }
         database.tasks.forEach { scheduleTask(context, it) }
         database.occurrences.forEach { occurrence ->
-            val routine = database.routines.firstOrNull { it.id == occurrence.routineId } ?: return@forEach
+            val routine =
+                database.routines.firstOrNull { it.id == occurrence.routineId } ?: return@forEach
             scheduleOccurrence(context, occurrence, routine.name, routine.notificationPolicy)
         }
     }
@@ -80,7 +86,8 @@ object RoutinifyNotificationScheduler {
         policy: NotificationPolicy,
     ) {
         if (!policy.enabled || RoutinifyEngine.isQuietNow(policy)) return
-        val triggerAt = scheduledAtEpochMillis - policy.remindBeforeMinutes.coerceAtLeast(0L) * 60_000L
+        val triggerAt =
+            scheduledAtEpochMillis - policy.remindBeforeMinutes.coerceAtLeast(0L) * 60_000L
         if (triggerAt <= System.currentTimeMillis()) return
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, ReminderReceiver::class.java).apply {
@@ -105,7 +112,10 @@ object RoutinifyNotificationScheduler {
     fun showNotification(context: Context, title: String, body: String, notificationId: Int) {
         createChannel(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
@@ -144,7 +154,8 @@ object RoutinifyNotificationScheduler {
         override fun onReceive(context: Context, intent: Intent) {
             showNotification(
                 context = context,
-                title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { context.getString(R.string.app_name) },
+                title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+                    .ifBlank { context.getString(R.string.app_name) },
                 body = intent.getStringExtra(EXTRA_BODY).orEmpty(),
                 notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 1001),
             )

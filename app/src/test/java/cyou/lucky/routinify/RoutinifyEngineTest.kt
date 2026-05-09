@@ -28,7 +28,10 @@ class RoutinifyEngineTest {
             description = "friend",
             scheduledAtEpochMillis = scheduled,
             subtasks = emptyList(),
-            deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 30),
+            deadlinePolicy = DeadlinePolicy(
+                DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                relativeMinutes = 30
+            ),
             notificationPolicy = NotificationPolicy(enabled = false),
             createdAtEpochMillis = scheduled - 10_000,
         )
@@ -48,12 +51,19 @@ class RoutinifyEngineTest {
             description = "friend",
             scheduledAtEpochMillis = scheduled,
             subtasks = emptyList(),
-            deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 10),
+            deadlinePolicy = DeadlinePolicy(
+                DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                relativeMinutes = 10
+            ),
             notificationPolicy = NotificationPolicy(enabled = false),
             createdAtEpochMillis = scheduled - 10_000,
         )
 
-        val completed = RoutinifyEngine.completeTask(database, database.tasks.single().id, scheduled + 11 * 60_000)
+        val completed = RoutinifyEngine.completeTask(
+            database,
+            database.tasks.single().id,
+            scheduled + 11 * 60_000
+        )
 
         assertEquals(ItemStatus.DONE_LATE, completed.tasks.single().status)
         assertEquals(ItemStatus.DONE_LATE, completed.completionRecords.single().status)
@@ -94,7 +104,13 @@ class RoutinifyEngineTest {
         val task = database.tasks.single()
         val subtask = task.subtasks.single()
 
-        val updated = RoutinifyEngine.markSubtask(database, task.id, subtask.id, SubtaskStatus.DONE, isOccurrence = false)
+        val updated = RoutinifyEngine.markSubtask(
+            database,
+            task.id,
+            subtask.id,
+            SubtaskStatus.DONE,
+            isOccurrence = false
+        )
 
         assertEquals(SubtaskStatus.DONE, updated.tasks.single().subtasks.single().status)
         assertTrue(updated.journalRecords.any { it.eventType == "subtask marked done" })
@@ -118,7 +134,10 @@ class RoutinifyEngineTest {
         val generated = RoutinifyEngine.generateOccurrences(database, start, start + 2 * DAY)
 
         assertEquals(3, generated.occurrences.size)
-        assertEquals(database.routines.single().activeVersionId, generated.occurrences.first().routineVersionId)
+        assertEquals(
+            database.routines.single().activeVersionId,
+            generated.occurrences.first().routineVersionId
+        )
         assertTrue(generated.journalRecords.any { it.eventType == "occurrence generated" })
     }
 
@@ -166,11 +185,21 @@ class RoutinifyEngineTest {
             recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
             startAtEpochMillis = start,
             subtasks = RoutinifyEngine.buildSubtasks(listOf("shoes")),
-            deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 30),
+            deadlinePolicy = DeadlinePolicy(
+                DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                relativeMinutes = 30
+            ),
             notificationPolicy = NotificationPolicy(enabled = false),
             createdAtEpochMillis = start - 10_000,
         )
-        val paused = RoutinifyEngine.pauseRoutines(database, listOf(database.routines.single().id), start, start + DAY, "trip", start)
+        val paused = RoutinifyEngine.pauseRoutines(
+            database,
+            listOf(database.routines.single().id),
+            start,
+            start + DAY,
+            "trip",
+            start
+        )
         val generated = RoutinifyEngine.generateOccurrences(paused, start, start + DAY)
 
         assertEquals(0, generated.occurrences.size)
@@ -186,11 +215,18 @@ class RoutinifyEngineTest {
             description = "friend",
             scheduledAtEpochMillis = scheduled,
             subtasks = emptyList(),
-            deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 10),
+            deadlinePolicy = DeadlinePolicy(
+                DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                relativeMinutes = 10
+            ),
             notificationPolicy = NotificationPolicy(enabled = false),
             createdAtEpochMillis = scheduled - 10_000,
         )
-        val completed = RoutinifyEngine.completeTask(database, database.tasks.single().id, scheduled + 11 * 60_000)
+        val completed = RoutinifyEngine.completeTask(
+            database,
+            database.tasks.single().id,
+            scheduled + 11 * 60_000
+        )
 
         val stats = RoutinifyEngine.statistics(completed)
 
@@ -201,7 +237,8 @@ class RoutinifyEngineTest {
 
     @Test
     fun quietHoursHandlesRangesAcrossMidnight() {
-        val policy = NotificationPolicy(quietHoursEnabled = true, quietStartHour = 22, quietEndHour = 7)
+        val policy =
+            NotificationPolicy(quietHoursEnabled = true, quietStartHour = 22, quietEndHour = 7)
         val lateNight = epoch("2026-04-03T23:00")
         val noon = epoch("2026-04-03T12:00")
 
@@ -211,9 +248,18 @@ class RoutinifyEngineTest {
 
     @Test
     fun batteryOptimizationMappingUsesSafeFallbacks() {
-        assertEquals(cyou.lucky.routinify.domain.BatteryOptimizationCard.GREEN, RoutinifyEngine.mapBatteryOptimization(true, false))
-        assertEquals(cyou.lucky.routinify.domain.BatteryOptimizationCard.RED, RoutinifyEngine.mapBatteryOptimization(false, true))
-        assertEquals(cyou.lucky.routinify.domain.BatteryOptimizationCard.YELLOW, RoutinifyEngine.mapBatteryOptimization(null, false))
+        assertEquals(
+            cyou.lucky.routinify.domain.BatteryOptimizationCard.GREEN,
+            RoutinifyEngine.mapBatteryOptimization(true, false)
+        )
+        assertEquals(
+            cyou.lucky.routinify.domain.BatteryOptimizationCard.RED,
+            RoutinifyEngine.mapBatteryOptimization(false, true)
+        )
+        assertEquals(
+            cyou.lucky.routinify.domain.BatteryOptimizationCard.YELLOW,
+            RoutinifyEngine.mapBatteryOptimization(null, false)
+        )
     }
 
     @Test
@@ -242,7 +288,8 @@ class RoutinifyEngineTest {
         assertThrows(IllegalArgumentException::class.java) { RoutinifyEngine.validateBackup(broken) }
     }
 
-    private fun epoch(value: String): Long = LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()
+    private fun epoch(value: String): Long =
+        LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()
 
     private companion object {
         const val DAY: Long = 24L * 60L * 60L * 1000L

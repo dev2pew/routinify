@@ -26,7 +26,8 @@ class RoutinifyRegressionTest {
         val start = epoch("2026-04-01T08:00")
         val editAt = epoch("2026-04-03T09:00")
         val database = createDailyRoutine(start)
-        val generated = RoutinifyEngine.generateOccurrences(database, start, start + 5 * DAY, at = start)
+        val generated =
+            RoutinifyEngine.generateOccurrences(database, start, start + 5 * DAY, at = start)
         val oldVersion = generated.routines.single().activeVersionId
 
         val edited = RoutinifyEngine.editRoutine(
@@ -37,28 +38,45 @@ class RoutinifyRegressionTest {
             recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
             startAtEpochMillis = start,
             subtasks = RoutinifyEngine.buildSubtasks(listOf("shoes", "water")),
-            deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 60),
+            deadlinePolicy = DeadlinePolicy(
+                DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                relativeMinutes = 60
+            ),
             notificationPolicy = NotificationPolicy(enabled = false),
             editedAtEpochMillis = editAt,
         )
         val newVersion = edited.routines.single().activeVersionId
 
         assertNotEquals(oldVersion, newVersion)
-        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis < editAt }.all { it.routineVersionId == oldVersion })
-        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }.all { it.routineVersionId == newVersion })
-        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }.all { it.subtasks.size == 2 })
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis < editAt }
+            .all { it.routineVersionId == oldVersion })
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
+            .all { it.routineVersionId == newVersion })
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
+            .all { it.subtasks.size == 2 })
     }
 
     @Test
     fun completedPastOccurrenceKeepsOldVersionAfterRoutineEdit() {
         val start = epoch("2026-04-01T08:00")
         val database = createDailyRoutine(start)
-        val generated = RoutinifyEngine.generateOccurrences(database, start, start + DAY, at = start)
+        val generated =
+            RoutinifyEngine.generateOccurrences(database, start, start + DAY, at = start)
         val firstOccurrence = generated.occurrences.minBy { it.scheduledAtEpochMillis }
         val oldVersion = firstOccurrence.routineVersionId
         val doneSubtask = firstOccurrence.subtasks.single().id
-        val marked = RoutinifyEngine.markSubtask(generated, firstOccurrence.id, doneSubtask, SubtaskStatus.DONE, isOccurrence = true)
-        val completed = RoutinifyEngine.completeOccurrence(marked, firstOccurrence.id, firstOccurrence.scheduledAtEpochMillis)
+        val marked = RoutinifyEngine.markSubtask(
+            generated,
+            firstOccurrence.id,
+            doneSubtask,
+            SubtaskStatus.DONE,
+            isOccurrence = true
+        )
+        val completed = RoutinifyEngine.completeOccurrence(
+            marked,
+            firstOccurrence.id,
+            firstOccurrence.scheduledAtEpochMillis
+        )
 
         val edited = RoutinifyEngine.editRoutine(
             database = completed,
@@ -73,7 +91,10 @@ class RoutinifyRegressionTest {
             editedAtEpochMillis = start + DAY / 2,
         )
 
-        assertEquals(oldVersion, edited.occurrences.first { it.id == firstOccurrence.id }.routineVersionId)
+        assertEquals(
+            oldVersion,
+            edited.occurrences.first { it.id == firstOccurrence.id }.routineVersionId
+        )
         assertEquals(oldVersion, edited.completionRecords.single().versionId)
     }
 
@@ -129,8 +150,10 @@ class RoutinifyRegressionTest {
             RoutinifyEngine.completeTask(completed, completed.tasks.single().id, scheduled + 1)
         }
 
-        val reopened = RoutinifyEngine.reopenTask(completed, completed.tasks.single().id, scheduled + 2)
-        val completedAgain = RoutinifyEngine.completeTask(reopened, reopened.tasks.single().id, scheduled + 3)
+        val reopened =
+            RoutinifyEngine.reopenTask(completed, completed.tasks.single().id, scheduled + 2)
+        val completedAgain =
+            RoutinifyEngine.completeTask(reopened, reopened.tasks.single().id, scheduled + 3)
 
         assertEquals(2, completedAgain.completionRecords.size)
         assertTrue(completedAgain.journalRecords.any { it.eventType == "item reopened" })
@@ -151,7 +174,13 @@ class RoutinifyRegressionTest {
         )
 
         assertThrows(IllegalArgumentException::class.java) {
-            RoutinifyEngine.markSubtask(created, created.tasks.single().id, "missing", SubtaskStatus.DONE, isOccurrence = false)
+            RoutinifyEngine.markSubtask(
+                created,
+                created.tasks.single().id,
+                "missing",
+                SubtaskStatus.DONE,
+                isOccurrence = false
+            )
         }
     }
 
@@ -175,8 +204,15 @@ class RoutinifyRegressionTest {
             RoutinifyEngine.completeTask(created, created.tasks.single().id, scheduled)
         }
 
-        val resolved = RoutinifyEngine.markSubtask(created, created.tasks.single().id, "child", SubtaskStatus.SKIPPED, isOccurrence = false)
-        val completed = RoutinifyEngine.completeTask(resolved, resolved.tasks.single().id, scheduled)
+        val resolved = RoutinifyEngine.markSubtask(
+            created,
+            created.tasks.single().id,
+            "child",
+            SubtaskStatus.SKIPPED,
+            isOccurrence = false
+        )
+        val completed =
+            RoutinifyEngine.completeTask(resolved, resolved.tasks.single().id, scheduled)
 
         assertEquals(ItemStatus.DONE, completed.tasks.single().status)
     }
@@ -190,7 +226,10 @@ class RoutinifyRegressionTest {
             description = "",
             scheduledAtEpochMillis = scheduled,
             subtasks = emptyList(),
-            deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 10),
+            deadlinePolicy = DeadlinePolicy(
+                DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                relativeMinutes = 10
+            ),
             notificationPolicy = NotificationPolicy(enabled = false),
             createdAtEpochMillis = scheduled - DAY,
         )
@@ -213,7 +252,10 @@ class RoutinifyRegressionTest {
                 description = "",
                 scheduledAtEpochMillis = scheduled,
                 subtasks = emptyList(),
-                deadlinePolicy = DeadlinePolicy(DeadlineMode.EXACT_DATE_TIME, exactAtEpochMillis = scheduled - 1),
+                deadlinePolicy = DeadlinePolicy(
+                    DeadlineMode.EXACT_DATE_TIME,
+                    exactAtEpochMillis = scheduled - 1
+                ),
                 notificationPolicy = NotificationPolicy(enabled = false),
                 createdAtEpochMillis = scheduled - DAY,
             )
@@ -226,7 +268,10 @@ class RoutinifyRegressionTest {
                 description = "",
                 scheduledAtEpochMillis = scheduled,
                 subtasks = emptyList(),
-                deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = -1),
+                deadlinePolicy = DeadlinePolicy(
+                    DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+                    relativeMinutes = -1
+                ),
                 notificationPolicy = NotificationPolicy(enabled = false),
                 createdAtEpochMillis = scheduled - DAY,
             )
@@ -239,7 +284,9 @@ class RoutinifyRegressionTest {
         val database = createDailyRoutine(start)
         val generated = RoutinifyEngine.generateOccurrences(database, start, start, at = start)
         val broken = generated.copy(
-            occurrences = listOf(generated.occurrences.single().copy(routineVersionId = "missing-version")),
+            occurrences = listOf(
+                generated.occurrences.single().copy(routineVersionId = "missing-version")
+            ),
         )
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -289,7 +336,11 @@ class RoutinifyRegressionTest {
         val stats = RoutinifyEngine.statistics(corrected, zone)
 
         assertEquals(0, stats.totalCompleted)
-        assertTrue(corrected.journalRecords.any { it.eventType == "status correction" && it.message.contains("accidental tap") })
+        assertTrue(corrected.journalRecords.any {
+            it.eventType == "status correction" && it.message.contains(
+                "accidental tap"
+            )
+        })
     }
 
     private fun createDailyRoutine(start: Long): RoutinifyDatabase = RoutinifyEngine.createRoutine(
@@ -304,7 +355,8 @@ class RoutinifyRegressionTest {
         createdAtEpochMillis = start - DAY,
     )
 
-    private fun epoch(value: String): Long = LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()
+    private fun epoch(value: String): Long =
+        LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()
 
     private companion object {
         const val DAY: Long = 24L * 60L * 60L * 1000L

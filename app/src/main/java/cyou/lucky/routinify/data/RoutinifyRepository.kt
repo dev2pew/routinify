@@ -10,14 +10,12 @@ import cyou.lucky.routinify.data.local.toPersistedSnapshot
 import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileInputStream
 import java.io.ObjectInputStream
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 class RoutinifyRepository(
     context: Context,
@@ -62,7 +60,8 @@ class RoutinifyRepository(
             backupFile.exists() -> json.decodeFromString<RoutinifyDatabase>(backupFile.readText())
             legacyBackupFile.exists() -> readLegacySnapshot(legacyBackupFile)
             else -> throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_no_backup_exists))
-        } ?: throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_backup_unreadable))
+        }
+            ?: throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_backup_unreadable))
         val validated = RoutinifyEngine.restoreCompleted(restored)
         save(validated)
         return validated
@@ -73,10 +72,13 @@ class RoutinifyRepository(
     private suspend fun ensureLegacyImported() {
         importMutex.withLock {
             if (dao.totalRowCount() > 0) return
-            val importedFromData = if (legacyDataFile.exists()) readLegacySnapshot(legacyDataFile) else null
-            val importedFromBackup = if (legacyBackupFile.exists()) readLegacySnapshot(legacyBackupFile) else null
+            val importedFromData =
+                if (legacyDataFile.exists()) readLegacySnapshot(legacyDataFile) else null
+            val importedFromBackup =
+                if (legacyBackupFile.exists()) readLegacySnapshot(legacyBackupFile) else null
             val imported = importedFromData ?: importedFromBackup ?: return
-            val sourceFileName = if (importedFromData != null) legacyDataFile.name else legacyBackupFile.name
+            val sourceFileName =
+                if (importedFromData != null) legacyDataFile.name else legacyBackupFile.name
             val journaled = imported.copy(
                 revision = imported.revision + 1,
                 journalRecords = imported.journalRecords + JournalEntry(

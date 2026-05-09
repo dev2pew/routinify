@@ -7,9 +7,6 @@ import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
-import java.io.File
-import java.io.FileOutputStream
-import java.io.ObjectOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -17,6 +14,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+import java.io.ObjectOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class RoutinifyRepositoryAndroidTest {
@@ -46,7 +46,14 @@ class RoutinifyRepositoryAndroidTest {
             deadlinePolicy = DeadlinePolicy(),
             notificationPolicy = NotificationPolicy(enabled = false),
         )
-        ObjectOutputStream(FileOutputStream(File(appContext.filesDir, "routinify-data.bin"))).use { stream ->
+        ObjectOutputStream(
+            FileOutputStream(
+                File(
+                    appContext.filesDir,
+                    "routinify-data.bin"
+                )
+            )
+        ).use { stream ->
             stream.writeObject(legacyDatabase)
         }
 

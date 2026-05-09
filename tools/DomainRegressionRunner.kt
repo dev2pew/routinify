@@ -42,7 +42,12 @@ private fun run(name: String, block: () -> Unit) {
 private fun futureOccurrencesUseEditedVersion() {
     val start = epoch("2026-04-01T08:00")
     val editAt = epoch("2026-04-03T09:00")
-    val generated = RoutinifyEngine.generateOccurrences(createDailyRoutine(start), start, start + 5 * DAY, at = start)
+    val generated = RoutinifyEngine.generateOccurrences(
+        createDailyRoutine(start),
+        start,
+        start + 5 * DAY,
+        at = start
+    )
     val oldVersion = generated.routines.single().activeVersionId
     val edited = RoutinifyEngine.editRoutine(
         database = generated,
@@ -52,24 +57,42 @@ private fun futureOccurrencesUseEditedVersion() {
         recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
         startAtEpochMillis = start,
         subtasks = RoutinifyEngine.buildSubtasks(listOf("shoes", "water")),
-        deadlinePolicy = DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 60),
+        deadlinePolicy = DeadlinePolicy(
+            DeadlineMode.RELATIVE_AFTER_SCHEDULED,
+            relativeMinutes = 60
+        ),
         notificationPolicy = NotificationPolicy(enabled = false),
         editedAtEpochMillis = editAt,
     )
     val newVersion = edited.routines.single().activeVersionId
     check(oldVersion != newVersion)
-    check(edited.occurrences.filter { it.scheduledAtEpochMillis < editAt }.all { it.routineVersionId == oldVersion })
-    check(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }.all { it.routineVersionId == newVersion })
-    check(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }.all { it.subtasks.size == 2 })
+    check(edited.occurrences.filter { it.scheduledAtEpochMillis < editAt }
+        .all { it.routineVersionId == oldVersion })
+    check(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
+        .all { it.routineVersionId == newVersion })
+    check(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
+        .all { it.subtasks.size == 2 })
 }
 
 private fun completedPastOccurrenceKeepsOldVersion() {
     val start = epoch("2026-04-01T08:00")
-    val generated = RoutinifyEngine.generateOccurrences(createDailyRoutine(start), start, start + DAY, at = start)
+    val generated = RoutinifyEngine.generateOccurrences(
+        createDailyRoutine(start),
+        start,
+        start + DAY,
+        at = start
+    )
     val first = generated.occurrences.minBy { it.scheduledAtEpochMillis }
     val oldVersion = first.routineVersionId
-    val marked = RoutinifyEngine.markSubtask(generated, first.id, first.subtasks.single().id, SubtaskStatus.DONE, isOccurrence = true)
-    val completed = RoutinifyEngine.completeOccurrence(marked, first.id, first.scheduledAtEpochMillis)
+    val marked = RoutinifyEngine.markSubtask(
+        generated,
+        first.id,
+        first.subtasks.single().id,
+        SubtaskStatus.DONE,
+        isOccurrence = true
+    )
+    val completed =
+        RoutinifyEngine.completeOccurrence(marked, first.id, first.scheduledAtEpochMillis)
     val edited = RoutinifyEngine.editRoutine(
         database = completed,
         routineId = completed.routines.single().id,
@@ -88,10 +111,29 @@ private fun completedPastOccurrenceKeepsOldVersion() {
 
 private fun completedTaskRecordKeepsOldVersion() {
     val scheduled = epoch("2026-04-05T10:00")
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "pay bills", "initial", scheduled, emptyList(), DeadlinePolicy(), NotificationPolicy(enabled = false), scheduled - DAY)
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "pay bills",
+        "initial",
+        scheduled,
+        emptyList(),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
     val completed = RoutinifyEngine.completeTask(created, created.tasks.single().id, scheduled)
     val completionVersion = completed.completionRecords.single().versionId
-    val edited = RoutinifyEngine.editTask(completed, completed.tasks.single().id, "pay utilities", "edited", scheduled, emptyList(), DeadlinePolicy(), NotificationPolicy(enabled = false), editedAtEpochMillis = scheduled + DAY)
+    val edited = RoutinifyEngine.editTask(
+        completed,
+        completed.tasks.single().id,
+        "pay utilities",
+        "edited",
+        scheduled,
+        emptyList(),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        editedAtEpochMillis = scheduled + DAY
+    )
     check(edited.taskVersions.size == 2)
     check(edited.completionRecords.single().versionId == completionVersion)
     check(edited.tasks.single().activeVersionId != completionVersion)
@@ -99,33 +141,101 @@ private fun completedTaskRecordKeepsOldVersion() {
 
 private fun duplicateCompletionBlockedUntilReopen() {
     val scheduled = epoch("2026-04-05T10:00")
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "call", "", scheduled, emptyList(), DeadlinePolicy(), NotificationPolicy(enabled = false), scheduled - DAY)
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "call",
+        "",
+        scheduled,
+        emptyList(),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
     val completed = RoutinifyEngine.completeTask(created, created.tasks.single().id, scheduled)
-    expectIllegal { RoutinifyEngine.completeTask(completed, completed.tasks.single().id, scheduled + 1) }
+    expectIllegal {
+        RoutinifyEngine.completeTask(
+            completed,
+            completed.tasks.single().id,
+            scheduled + 1
+        )
+    }
     val reopened = RoutinifyEngine.reopenTask(completed, completed.tasks.single().id, scheduled + 2)
-    val completedAgain = RoutinifyEngine.completeTask(reopened, reopened.tasks.single().id, scheduled + 3)
+    val completedAgain =
+        RoutinifyEngine.completeTask(reopened, reopened.tasks.single().id, scheduled + 3)
     check(completedAgain.completionRecords.size == 2)
 }
 
 private fun missingSubtaskIdIsRejected() {
     val scheduled = epoch("2026-04-05T10:00")
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "clean", "", scheduled, RoutinifyEngine.buildSubtasks(listOf("desk")), DeadlinePolicy(), NotificationPolicy(enabled = false), scheduled - DAY)
-    expectIllegal { RoutinifyEngine.markSubtask(created, created.tasks.single().id, "missing", SubtaskStatus.DONE, isOccurrence = false) }
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "clean",
+        "",
+        scheduled,
+        RoutinifyEngine.buildSubtasks(listOf("desk")),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
+    expectIllegal {
+        RoutinifyEngine.markSubtask(
+            created,
+            created.tasks.single().id,
+            "missing",
+            SubtaskStatus.DONE,
+            isOccurrence = false
+        )
+    }
 }
 
 private fun nestedSubtasksGateParentCompletion() {
     val scheduled = epoch("2026-04-05T10:00")
     val child = Subtask(id = "child", name = "child")
-    val parent = Subtask(id = "parent", name = "parent", status = SubtaskStatus.DONE, children = listOf(child))
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "nested", "", scheduled, listOf(parent), DeadlinePolicy(), NotificationPolicy(enabled = false), scheduled - DAY)
+    val parent = Subtask(
+        id = "parent",
+        name = "parent",
+        status = SubtaskStatus.DONE,
+        children = listOf(child)
+    )
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "nested",
+        "",
+        scheduled,
+        listOf(parent),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
     expectIllegal { RoutinifyEngine.completeTask(created, created.tasks.single().id, scheduled) }
-    val resolved = RoutinifyEngine.markSubtask(created, created.tasks.single().id, "child", SubtaskStatus.SKIPPED, isOccurrence = false)
-    check(RoutinifyEngine.completeTask(resolved, resolved.tasks.single().id, scheduled).tasks.single().status == ItemStatus.DONE)
+    val resolved = RoutinifyEngine.markSubtask(
+        created,
+        created.tasks.single().id,
+        "child",
+        SubtaskStatus.SKIPPED,
+        isOccurrence = false
+    )
+    check(
+        RoutinifyEngine.completeTask(
+            resolved,
+            resolved.tasks.single().id,
+            scheduled
+        ).tasks.single().status == ItemStatus.DONE
+    )
 }
 
 private fun lateCompletionPreservesMissedTimestamp() {
     val scheduled = epoch("2026-04-05T10:00")
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "deadline", "", scheduled, emptyList(), DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 10), NotificationPolicy(enabled = false), scheduled - DAY)
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "deadline",
+        "",
+        scheduled,
+        emptyList(),
+        DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = 10),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
     val missedAt = scheduled + 11 * 60_000
     val missed = RoutinifyEngine.markMissedDueItems(created, missedAt)
     val completed = RoutinifyEngine.completeTask(missed, missed.tasks.single().id, missedAt + 1)
@@ -135,30 +245,89 @@ private fun lateCompletionPreservesMissedTimestamp() {
 
 private fun invalidDeadlinesRejected() {
     val scheduled = epoch("2026-04-05T10:00")
-    expectIllegal { RoutinifyEngine.createTask(RoutinifyDatabase(), "bad exact", "", scheduled, emptyList(), DeadlinePolicy(DeadlineMode.EXACT_DATE_TIME, exactAtEpochMillis = scheduled - 1), NotificationPolicy(enabled = false), scheduled - DAY) }
-    expectIllegal { RoutinifyEngine.createTask(RoutinifyDatabase(), "bad relative", "", scheduled, emptyList(), DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = -1), NotificationPolicy(enabled = false), scheduled - DAY) }
+    expectIllegal {
+        RoutinifyEngine.createTask(
+            RoutinifyDatabase(),
+            "bad exact",
+            "",
+            scheduled,
+            emptyList(),
+            DeadlinePolicy(DeadlineMode.EXACT_DATE_TIME, exactAtEpochMillis = scheduled - 1),
+            NotificationPolicy(enabled = false),
+            scheduled - DAY
+        )
+    }
+    expectIllegal {
+        RoutinifyEngine.createTask(
+            RoutinifyDatabase(),
+            "bad relative",
+            "",
+            scheduled,
+            emptyList(),
+            DeadlinePolicy(DeadlineMode.RELATIVE_AFTER_SCHEDULED, relativeMinutes = -1),
+            NotificationPolicy(enabled = false),
+            scheduled - DAY
+        )
+    }
 }
 
 private fun backupValidationRejectsBrokenVersionReferences() {
     val start = epoch("2026-04-01T08:00")
-    val generated = RoutinifyEngine.generateOccurrences(createDailyRoutine(start), start, start, at = start)
-    expectIllegal { RoutinifyEngine.validateBackup(generated.copy(occurrences = listOf(generated.occurrences.single().copy(routineVersionId = "missing-version")))) }
+    val generated =
+        RoutinifyEngine.generateOccurrences(createDailyRoutine(start), start, start, at = start)
+    expectIllegal {
+        RoutinifyEngine.validateBackup(
+            generated.copy(
+                occurrences = listOf(
+                    generated.occurrences.single().copy(routineVersionId = "missing-version")
+                )
+            )
+        )
+    }
 }
 
 private fun healthyBackupValidates() {
     val scheduled = epoch("2026-04-05T10:00")
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "healthy", "", scheduled, emptyList(), DeadlinePolicy(), NotificationPolicy(enabled = false), scheduled - DAY)
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "healthy",
+        "",
+        scheduled,
+        emptyList(),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
     val completed = RoutinifyEngine.completeTask(created, created.tasks.single().id, scheduled)
     RoutinifyEngine.validateBackup(completed)
 }
 
 private fun statusCorrectionUpdatesStats() {
     val scheduled = epoch("2026-04-05T10:00")
-    val created = RoutinifyEngine.createTask(RoutinifyDatabase(), "correct me", "", scheduled, emptyList(), DeadlinePolicy(), NotificationPolicy(enabled = false), scheduled - DAY)
+    val created = RoutinifyEngine.createTask(
+        RoutinifyDatabase(),
+        "correct me",
+        "",
+        scheduled,
+        emptyList(),
+        DeadlinePolicy(),
+        NotificationPolicy(enabled = false),
+        scheduled - DAY
+    )
     val completed = RoutinifyEngine.completeTask(created, created.tasks.single().id, scheduled)
-    val corrected = RoutinifyEngine.statusCorrection(completed, completed.completionRecords.single().id, ItemStatus.DISMISSED, "accidental tap", scheduled + 1)
+    val corrected = RoutinifyEngine.statusCorrection(
+        completed,
+        completed.completionRecords.single().id,
+        ItemStatus.DISMISSED,
+        "accidental tap",
+        scheduled + 1
+    )
     check(RoutinifyEngine.statistics(corrected, zone).totalCompleted == 0)
-    check(corrected.journalRecords.any { it.eventType == "status correction" && it.message.contains("accidental tap") })
+    check(corrected.journalRecords.any {
+        it.eventType == "status correction" && it.message.contains(
+            "accidental tap"
+        )
+    })
 }
 
 private fun createDailyRoutine(start: Long): RoutinifyDatabase = RoutinifyEngine.createRoutine(
@@ -182,4 +351,5 @@ private fun expectIllegal(block: () -> Unit) {
     error("Expected IllegalArgumentException")
 }
 
-private fun epoch(value: String): Long = LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()
+private fun epoch(value: String): Long =
+    LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()

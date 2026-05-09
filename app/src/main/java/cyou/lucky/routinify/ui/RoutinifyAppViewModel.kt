@@ -19,8 +19,6 @@ import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.notifications.RoutinifyNotificationScheduler
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 
 class RoutinifyAppViewModel(
     private val repository: RoutinifyRepository,
@@ -217,7 +217,13 @@ class RoutinifyAppViewModel(
 
     fun markOccurrenceSubtask(occurrenceId: String, subtaskId: String, status: SubtaskStatus) {
         mutate(UiMessage.Resource(R.string.message_subtask_updated)) { database ->
-            RoutinifyEngine.markSubtask(database, occurrenceId, subtaskId, status, isOccurrence = true)
+            RoutinifyEngine.markSubtask(
+                database,
+                occurrenceId,
+                subtaskId,
+                status,
+                isOccurrence = true
+            )
         }
     }
 
@@ -225,7 +231,13 @@ class RoutinifyAppViewModel(
         mutate(UiMessage.Resource(R.string.message_routine_paused)) { database ->
             val start = RoutinifyEngine.todayStart()
             val end = start + WEEK_MS - 1L
-            RoutinifyEngine.pauseRoutines(database, listOf(routineId), start, end, "Temporary pause")
+            RoutinifyEngine.pauseRoutines(
+                database,
+                listOf(routineId),
+                start,
+                end,
+                "Temporary pause"
+            )
         }
     }
 
@@ -284,7 +296,8 @@ class RoutinifyAppViewModel(
             runCatching {
                 val loaded = repository.load()
                 val today = RoutinifyEngine.todayStart()
-                val generated = RoutinifyEngine.generateOccurrences(loaded, today, today + HORIZON_MS)
+                val generated =
+                    RoutinifyEngine.generateOccurrences(loaded, today, today + HORIZON_MS)
                 val updated = RoutinifyEngine.markMissedDueItems(generated)
                 repository.save(updated)
                 updated
@@ -315,7 +328,10 @@ class RoutinifyAppViewModel(
     }
 
     private suspend fun emitFailure(throwable: Throwable) {
-        _messages.emit(throwable.message?.let(UiMessage::Dynamic) ?: UiMessage.Resource(R.string.message_action_failed))
+        _messages.emit(
+            throwable.message?.let(UiMessage::Dynamic)
+                ?: UiMessage.Resource(R.string.message_action_failed)
+        )
     }
 
     private fun currentDatabase(): RoutinifyDatabase =
@@ -405,7 +421,8 @@ private class AndroidNotificationScheduler(
     override fun rescheduleAll(database: RoutinifyDatabase) {
         database.tasks.forEach(::scheduleTask)
         database.occurrences.forEach { occurrence ->
-            val routine = database.routines.firstOrNull { it.id == occurrence.routineId } ?: return@forEach
+            val routine =
+                database.routines.firstOrNull { it.id == occurrence.routineId } ?: return@forEach
             scheduleOccurrence(
                 occurrence = occurrence,
                 routineName = routine.name,

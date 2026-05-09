@@ -1,10 +1,8 @@
 package cyou.lucky.routinify.domain
 
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -133,7 +131,11 @@ object RoutinifyEngine {
     ): RoutinifyDatabase {
         val task = database.tasks.firstOrNull { it.id == taskId }
             ?: throw IllegalArgumentException("Task was not found.")
-        val deleted = task.copy(status = ItemStatus.DELETED, deletedAtEpochMillis = at, updatedAtEpochMillis = at)
+        val deleted = task.copy(
+            status = ItemStatus.DELETED,
+            deletedAtEpochMillis = at,
+            updatedAtEpochMillis = at
+        )
         return database.copy(
             revision = database.revision + 1,
             tasks = database.tasks.replace(taskId, deleted) { it.id },
@@ -255,7 +257,10 @@ object RoutinifyEngine {
                 occurrence.copy(
                     routineVersionId = newVersionId,
                     subtasks = subtasks,
-                    deadlineAtEpochMillis = deadlineAt(deadlinePolicy, occurrence.scheduledAtEpochMillis),
+                    deadlineAtEpochMillis = deadlineAt(
+                        deadlinePolicy,
+                        occurrence.scheduledAtEpochMillis
+                    ),
                 )
             } else {
                 occurrence
@@ -296,7 +301,10 @@ object RoutinifyEngine {
             createdAtEpochMillis = at,
         )
         val pausedRoutines = database.routines.map { routine ->
-            if (routine.id in routineIds) routine.copy(paused = true, updatedAtEpochMillis = at) else routine
+            if (routine.id in routineIds) routine.copy(
+                paused = true,
+                updatedAtEpochMillis = at
+            ) else routine
         }
         return database.copy(
             revision = database.revision + 1,
@@ -321,7 +329,10 @@ object RoutinifyEngine {
             ?: throw IllegalArgumentException("Routine was not found.")
         return database.copy(
             revision = database.revision + 1,
-            routines = database.routines.replace(routineId, routine.copy(paused = false, updatedAtEpochMillis = at)) { it.id },
+            routines = database.routines.replace(
+                routineId,
+                routine.copy(paused = false, updatedAtEpochMillis = at)
+            ) { it.id },
             journalRecords = database.journalRecords + journal(
                 eventType = "routine resumed",
                 message = "Routine '${routine.name}' was resumed.",
@@ -343,7 +354,11 @@ object RoutinifyEngine {
         var next = database
         val newOccurrences = mutableListOf<RoutineOccurrence>()
         for (routine in database.routines) {
-            if (routine.status in listOf(ItemStatus.DELETED, ItemStatus.ARCHIVED) || routine.paused) continue
+            if (routine.status in listOf(
+                    ItemStatus.DELETED,
+                    ItemStatus.ARCHIVED
+                ) || routine.paused
+            ) continue
             val dates = generateDates(routine, fromEpochMillis, toEpochMillis)
             for (scheduledAt in dates) {
                 if (isPaused(database, routine.id, scheduledAt)) continue
@@ -393,21 +408,41 @@ object RoutinifyEngine {
             val occurrence = database.occurrences.firstOrNull { it.id == ownerId }
                 ?: throw IllegalArgumentException("Occurrence was not found.")
             require(occurrence.subtasks.containsSubtask(subtaskId)) { "Subtask was not found." }
-            val updated = occurrence.copy(subtasks = occurrence.subtasks.markSubtask(subtaskId, status))
+            val updated =
+                occurrence.copy(subtasks = occurrence.subtasks.markSubtask(subtaskId, status))
             database.copy(
                 revision = database.revision + 1,
                 occurrences = database.occurrences.replace(ownerId, updated) { it.id },
-                journalRecords = database.journalRecords + subtaskJournal(status, ownerId, subtaskId, ItemKind.ROUTINE_OCCURRENCE, occurrence.routineId, occurrence.routineVersionId, at),
+                journalRecords = database.journalRecords + subtaskJournal(
+                    status,
+                    ownerId,
+                    subtaskId,
+                    ItemKind.ROUTINE_OCCURRENCE,
+                    occurrence.routineId,
+                    occurrence.routineVersionId,
+                    at
+                ),
             )
         } else {
             val task = database.tasks.firstOrNull { it.id == ownerId }
                 ?: throw IllegalArgumentException("Task was not found.")
             require(task.subtasks.containsSubtask(subtaskId)) { "Subtask was not found." }
-            val updated = task.copy(subtasks = task.subtasks.markSubtask(subtaskId, status), updatedAtEpochMillis = at)
+            val updated = task.copy(
+                subtasks = task.subtasks.markSubtask(subtaskId, status),
+                updatedAtEpochMillis = at
+            )
             database.copy(
                 revision = database.revision + 1,
                 tasks = database.tasks.replace(ownerId, updated) { it.id },
-                journalRecords = database.journalRecords + subtaskJournal(status, ownerId, subtaskId, ItemKind.TASK, task.id, task.activeVersionId, at),
+                journalRecords = database.journalRecords + subtaskJournal(
+                    status,
+                    ownerId,
+                    subtaskId,
+                    ItemKind.TASK,
+                    task.id,
+                    task.activeVersionId,
+                    at
+                ),
             )
         }
     }
@@ -423,7 +458,8 @@ object RoutinifyEngine {
         require(task.status != ItemStatus.DONE && task.status != ItemStatus.DONE_LATE) { "Task is already completed. Reopen it before completing it again." }
         require(allRequiredSubtasksFinished(task.subtasks)) { "Complete, skip, miss, or dismiss every required subtask first." }
         val deadline = deadlineAt(task.deadlinePolicy, task.scheduledAtEpochMillis)
-        val status = if (deadline != null && at > deadline) ItemStatus.DONE_LATE else ItemStatus.DONE
+        val status =
+            if (deadline != null && at > deadline) ItemStatus.DONE_LATE else ItemStatus.DONE
         val completion = CompletionRecord(
             id = newId(),
             itemId = task.id,
@@ -435,14 +471,17 @@ object RoutinifyEngine {
             completedAtEpochMillis = at,
             status = status,
         )
-        val updated = task.copy(status = status, completedAtEpochMillis = at, updatedAtEpochMillis = at)
+        val updated =
+            task.copy(status = status, completedAtEpochMillis = at, updatedAtEpochMillis = at)
         return database.copy(
             revision = database.revision + 1,
             tasks = database.tasks.replace(taskId, updated) { it.id },
             completionRecords = database.completionRecords + completion,
             journalRecords = database.journalRecords + journal(
                 eventType = if (status == ItemStatus.DONE_LATE) "item marked done late" else "status changed",
-                message = "Task '${task.name}' marked ${status.name.lowercase().replace('_', ' ')}.",
+                message = "Task '${task.name}' marked ${
+                    status.name.lowercase().replace('_', ' ')
+                }.",
                 kind = ItemKind.TASK,
                 entityId = task.id,
                 versionId = task.activeVersionId,
@@ -460,11 +499,12 @@ object RoutinifyEngine {
             ?: throw IllegalArgumentException("Occurrence was not found.")
         require(occurrence.status != ItemStatus.DONE && occurrence.status != ItemStatus.DONE_LATE) { "Occurrence is already completed." }
         require(allRequiredSubtasksFinished(occurrence.subtasks)) { "Complete, skip, miss, or dismiss every required subtask first." }
-        val status = if (occurrence.deadlineAtEpochMillis != null && at > occurrence.deadlineAtEpochMillis) {
-            ItemStatus.DONE_LATE
-        } else {
-            ItemStatus.DONE
-        }
+        val status =
+            if (occurrence.deadlineAtEpochMillis != null && at > occurrence.deadlineAtEpochMillis) {
+                ItemStatus.DONE_LATE
+            } else {
+                ItemStatus.DONE
+            }
         val completion = CompletionRecord(
             id = newId(),
             itemId = occurrence.routineId,
@@ -503,7 +543,14 @@ object RoutinifyEngine {
             ?: throw IllegalArgumentException("Task was not found.")
         return database.copy(
             revision = database.revision + 1,
-            tasks = database.tasks.replace(taskId, task.copy(status = ItemStatus.PENDING, completedAtEpochMillis = null, updatedAtEpochMillis = at)) { it.id },
+            tasks = database.tasks.replace(
+                taskId,
+                task.copy(
+                    status = ItemStatus.PENDING,
+                    completedAtEpochMillis = null,
+                    updatedAtEpochMillis = at
+                )
+            ) { it.id },
             journalRecords = database.journalRecords + journal(
                 eventType = "item reopened",
                 message = "Task '${task.name}' was reopened.",
@@ -519,7 +566,11 @@ object RoutinifyEngine {
         val missedTasks = database.tasks.map { task ->
             val deadline = deadlineAt(task.deadlinePolicy, task.scheduledAtEpochMillis)
             if (task.status == ItemStatus.PENDING && deadline != null && at > deadline) {
-                task.copy(status = ItemStatus.MISSED, missedAtEpochMillis = at, updatedAtEpochMillis = at)
+                task.copy(
+                    status = ItemStatus.MISSED,
+                    missedAtEpochMillis = at,
+                    updatedAtEpochMillis = at
+                )
             } else {
                 task
             }
@@ -535,13 +586,28 @@ object RoutinifyEngine {
             val old = database.tasks.first { it.id == task.id }
             old.status != ItemStatus.MISSED && task.status == ItemStatus.MISSED
         }.map { task ->
-            journal("item marked missed", "Task '${task.name}' became missed after its deadline.", ItemKind.TASK, task.id, task.activeVersionId, at = at)
+            journal(
+                "item marked missed",
+                "Task '${task.name}' became missed after its deadline.",
+                ItemKind.TASK,
+                task.id,
+                task.activeVersionId,
+                at = at
+            )
         }
         val occurrenceEvents = missedOccurrences.filter { occurrence ->
             val old = database.occurrences.first { it.id == occurrence.id }
             old.status != ItemStatus.MISSED && occurrence.status == ItemStatus.MISSED
         }.map { occurrence ->
-            journal("item marked missed", "Routine occurrence became missed after its deadline.", ItemKind.ROUTINE_OCCURRENCE, occurrence.routineId, occurrence.routineVersionId, occurrence.id, at = at)
+            journal(
+                "item marked missed",
+                "Routine occurrence became missed after its deadline.",
+                ItemKind.ROUTINE_OCCURRENCE,
+                occurrence.routineId,
+                occurrence.routineVersionId,
+                occurrence.id,
+                at = at
+            )
         }
         if (taskEvents.isEmpty() && occurrenceEvents.isEmpty()) return database
         return database.copy(
@@ -560,9 +626,17 @@ object RoutinifyEngine {
     ): RoutinifyDatabase {
         val task = database.tasks.firstOrNull { it.id == taskId }
             ?: throw IllegalArgumentException("Task was not found.")
-        validateDeadline(DeadlinePolicy(DeadlineMode.MANUAL_EXTENDED, extendedUntilEpochMillis = newDeadlineAtEpochMillis), task.scheduledAtEpochMillis)
+        validateDeadline(
+            DeadlinePolicy(
+                DeadlineMode.MANUAL_EXTENDED,
+                extendedUntilEpochMillis = newDeadlineAtEpochMillis
+            ), task.scheduledAtEpochMillis
+        )
         val updated = task.copy(
-            deadlinePolicy = task.deadlinePolicy.copy(mode = DeadlineMode.MANUAL_EXTENDED, extendedUntilEpochMillis = newDeadlineAtEpochMillis),
+            deadlinePolicy = task.deadlinePolicy.copy(
+                mode = DeadlineMode.MANUAL_EXTENDED,
+                extendedUntilEpochMillis = newDeadlineAtEpochMillis
+            ),
             updatedAtEpochMillis = at,
         )
         return database.copy(
@@ -570,7 +644,11 @@ object RoutinifyEngine {
             tasks = database.tasks.replace(taskId, updated) { it.id },
             journalRecords = database.journalRecords + journal(
                 eventType = "deadline extended",
-                message = "Deadline for '${task.name}' extended to ${formatDateTime(newDeadlineAtEpochMillis)}.",
+                message = "Deadline for '${task.name}' extended to ${
+                    formatDateTime(
+                        newDeadlineAtEpochMillis
+                    )
+                }.",
                 kind = ItemKind.TASK,
                 entityId = task.id,
                 versionId = task.activeVersionId,
@@ -591,7 +669,10 @@ object RoutinifyEngine {
         val corrected = record.copy(status = newStatus, completedAtEpochMillis = at)
         return database.copy(
             revision = database.revision + 1,
-            completionRecords = database.completionRecords.replace(completionRecordId, corrected) { it.id },
+            completionRecords = database.completionRecords.replace(
+                completionRecordId,
+                corrected
+            ) { it.id },
             journalRecords = database.journalRecords + journal(
                 eventType = "status correction",
                 message = "Completion status corrected from ${record.status} to $newStatus. Reason: ${reason.ifBlank { "not provided" }}",
@@ -604,19 +685,30 @@ object RoutinifyEngine {
         )
     }
 
-    fun statistics(database: RoutinifyDatabase, zoneId: ZoneId = ZoneId.systemDefault()): StatisticsSummary {
+    fun statistics(
+        database: RoutinifyDatabase,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): StatisticsSummary {
         val records = database.completionRecords
-        val totalCompleted = records.count { it.status == ItemStatus.DONE || it.status == ItemStatus.DONE_LATE }
+        val totalCompleted =
+            records.count { it.status == ItemStatus.DONE || it.status == ItemStatus.DONE_LATE }
         val doneLate = records.count { it.status == ItemStatus.DONE_LATE }
         val doneOnTime = records.count { it.status == ItemStatus.DONE }
-        val totalMissed = database.tasks.count { it.status == ItemStatus.MISSED } + database.occurrences.count { it.status == ItemStatus.MISSED }
-        val skipped = database.tasks.flatMap { it.subtasks.flatten() }.count { it.status == SubtaskStatus.SKIPPED } +
-            database.occurrences.flatMap { it.subtasks.flatten() }.count { it.status == SubtaskStatus.SKIPPED }
-        val dismissed = database.tasks.flatMap { it.subtasks.flatten() }.count { it.status == SubtaskStatus.DISMISSED } +
-            database.occurrences.flatMap { it.subtasks.flatten() }.count { it.status == SubtaskStatus.DISMISSED }
+        val totalMissed =
+            database.tasks.count { it.status == ItemStatus.MISSED } + database.occurrences.count { it.status == ItemStatus.MISSED }
+        val skipped = database.tasks.flatMap { it.subtasks.flatten() }
+            .count { it.status == SubtaskStatus.SKIPPED } +
+                database.occurrences.flatMap { it.subtasks.flatten() }
+                    .count { it.status == SubtaskStatus.SKIPPED }
+        val dismissed = database.tasks.flatMap { it.subtasks.flatten() }
+            .count { it.status == SubtaskStatus.DISMISSED } +
+                database.occurrences.flatMap { it.subtasks.flatten() }
+                    .count { it.status == SubtaskStatus.DISMISSED }
         val denominator = totalCompleted + totalMissed + skipped + dismissed
-        val successRate = if (denominator == 0) 0.0 else (totalCompleted.toDouble() / denominator.toDouble()) * 100.0
-        val failureRate = if (denominator == 0) 0.0 else (totalMissed.toDouble() / denominator.toDouble()) * 100.0
+        val successRate =
+            if (denominator == 0) 0.0 else (totalCompleted.toDouble() / denominator.toDouble()) * 100.0
+        val failureRate =
+            if (denominator == 0) 0.0 else (totalMissed.toDouble() / denominator.toDouble()) * 100.0
         val history = records
             .filter { it.status == ItemStatus.DONE || it.status == ItemStatus.DONE_LATE }
             .groupingBy { formatDate(it.completedAtEpochMillis, zoneId) }
@@ -625,8 +717,8 @@ object RoutinifyEngine {
         val statusDistribution = buildMap {
             ItemStatus.entries.forEach { status ->
                 val count = database.tasks.count { it.status == status } +
-                    database.occurrences.count { it.status == status } +
-                    database.completionRecords.count { it.status == status }
+                        database.occurrences.count { it.status == status } +
+                        database.completionRecords.count { it.status == status }
                 if (count > 0) put(status, count)
             }
         }
@@ -652,7 +744,8 @@ object RoutinifyEngine {
             currentStreak = streaks.first,
             longestStreak = streaks.second,
             pausedDaysCount = pausedDays,
-            averageCompletionDelayMinutes = if (delays.isEmpty()) 0L else delays.average().roundToInt().toLong(),
+            averageCompletionDelayMinutes = if (delays.isEmpty()) 0L else delays.average()
+                .roundToInt().toLong(),
             completionHistoryByDate = history,
             statusDistribution = statusDistribution,
         )
@@ -710,12 +803,16 @@ object RoutinifyEngine {
         }) { "Backup contains completion records with broken entity, version, or occurrence references." }
     }
 
-    fun deadlineAt(policy: DeadlinePolicy, scheduledAtEpochMillis: Long): Long? = when (policy.mode) {
-        DeadlineMode.DISABLED -> null
-        DeadlineMode.EXACT_DATE_TIME -> policy.exactAtEpochMillis
-        DeadlineMode.RELATIVE_AFTER_SCHEDULED -> scheduledAtEpochMillis + ((policy.relativeMinutes ?: 0L) * 60_000L)
-        DeadlineMode.MANUAL_EXTENDED -> policy.extendedUntilEpochMillis ?: policy.exactAtEpochMillis
-    }
+    fun deadlineAt(policy: DeadlinePolicy, scheduledAtEpochMillis: Long): Long? =
+        when (policy.mode) {
+            DeadlineMode.DISABLED -> null
+            DeadlineMode.EXACT_DATE_TIME -> policy.exactAtEpochMillis
+            DeadlineMode.RELATIVE_AFTER_SCHEDULED -> scheduledAtEpochMillis + ((policy.relativeMinutes
+                ?: 0L) * 60_000L)
+
+            DeadlineMode.MANUAL_EXTENDED -> policy.extendedUntilEpochMillis
+                ?: policy.exactAtEpochMillis
+        }
 
     fun buildSubtasks(names: List<String>): List<Subtask> = names
         .map { it.trim() }
@@ -724,13 +821,16 @@ object RoutinifyEngine {
 
     fun parseDateTime(value: String, zoneId: ZoneId = ZoneId.systemDefault()): Long {
         val normalized = value.trim().replace('T', ' ')
-        val localDateTime = LocalDateTime.parse(normalized, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+        val localDateTime =
+            LocalDateTime.parse(normalized, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
         return localDateTime.atZone(zoneId).toInstant().toEpochMilli()
     }
 
-    fun todayStart(zoneId: ZoneId = ZoneId.systemDefault()): Long = LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli()
+    fun todayStart(zoneId: ZoneId = ZoneId.systemDefault()): Long =
+        LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
-    fun endOfToday(zoneId: ZoneId = ZoneId.systemDefault()): Long = LocalDate.now(zoneId).plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli() - 1
+    fun endOfToday(zoneId: ZoneId = ZoneId.systemDefault()): Long =
+        LocalDate.now(zoneId).plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli() - 1
 
     fun formatDateTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String = Instant
         .ofEpochMilli(epochMillis)
@@ -744,7 +844,11 @@ object RoutinifyEngine {
         .toLocalDate()
         .format(dayFormatter)
 
-    fun isQuietNow(policy: NotificationPolicy, at: Long = now(), zoneId: ZoneId = ZoneId.systemDefault()): Boolean {
+    fun isQuietNow(
+        policy: NotificationPolicy,
+        at: Long = now(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Boolean {
         if (!policy.quietHoursEnabled) return false
         val hour = Instant.ofEpochMilli(at).atZone(zoneId).hour
         val start = policy.quietStartHour.coerceIn(0, 23)
@@ -756,7 +860,10 @@ object RoutinifyEngine {
         }
     }
 
-    fun mapBatteryOptimization(isIgnoringOptimizations: Boolean?, isPowerSaveMode: Boolean): BatteryOptimizationCard = when {
+    fun mapBatteryOptimization(
+        isIgnoringOptimizations: Boolean?,
+        isPowerSaveMode: Boolean
+    ): BatteryOptimizationCard = when {
         isIgnoringOptimizations == true -> BatteryOptimizationCard.GREEN
         isIgnoringOptimizations == false && isPowerSaveMode -> BatteryOptimizationCard.RED
         isIgnoringOptimizations == false -> BatteryOptimizationCard.YELLOW
@@ -785,7 +892,11 @@ object RoutinifyEngine {
         require(rule.daysOfWeek.all { it in 1..7 }) { "Week days must use ISO values 1..7." }
     }
 
-    private fun generateDates(routine: RoutineDefinition, fromEpochMillis: Long, toEpochMillis: Long): List<Long> {
+    private fun generateDates(
+        routine: RoutineDefinition,
+        fromEpochMillis: Long,
+        toEpochMillis: Long
+    ): List<Long> {
         val zone = ZoneId.systemDefault()
         val start = Instant.ofEpochMilli(routine.startAtEpochMillis).atZone(zone).toLocalDateTime()
         val from = Instant.ofEpochMilli(fromEpochMillis).atZone(zone).toLocalDate()
@@ -802,24 +913,35 @@ object RoutinifyEngine {
         return result
     }
 
-    private fun matchesRecurrence(rule: RecurrenceRule, start: LocalDate, candidate: LocalDate): Boolean {
+    private fun matchesRecurrence(
+        rule: RecurrenceRule,
+        start: LocalDate,
+        candidate: LocalDate
+    ): Boolean {
         if (candidate.isBefore(start)) return false
         return when (rule.frequency) {
             RecurrenceFrequency.DAILY -> ((candidate.toEpochDay() - start.toEpochDay()) % rule.interval) == 0L
             RecurrenceFrequency.WEEKLY -> {
                 val weeks = (candidate.toEpochDay() - start.toEpochDay()) / 7L
                 val intervalMatches = weeks % rule.interval == 0L
-                val dayMatches = rule.daysOfWeek.isEmpty() || candidate.dayOfWeek.value in rule.daysOfWeek
+                val dayMatches =
+                    rule.daysOfWeek.isEmpty() || candidate.dayOfWeek.value in rule.daysOfWeek
                 intervalMatches && dayMatches
             }
+
             RecurrenceFrequency.MONTHLY -> {
-                val months = (candidate.year - start.year) * 12 + candidate.monthValue - start.monthValue
+                val months =
+                    (candidate.year - start.year) * 12 + candidate.monthValue - start.monthValue
                 months % rule.interval == 0 && candidate.dayOfMonth == start.dayOfMonth
             }
         }
     }
 
-    private fun isPaused(database: RoutinifyDatabase, routineId: String, scheduledAtEpochMillis: Long): Boolean = database.pausePeriods.any { pause ->
+    private fun isPaused(
+        database: RoutinifyDatabase,
+        routineId: String,
+        scheduledAtEpochMillis: Long
+    ): Boolean = database.pausePeriods.any { pause ->
         routineId in pause.affectedRoutineIds && scheduledAtEpochMillis in pause.startAtEpochMillis..pause.endAtEpochMillis
     }
 
@@ -847,27 +969,31 @@ object RoutinifyEngine {
         paused = paused,
     )
 
-    private fun <T, K> List<T>.replace(id: K, replacement: T, idSelector: (T) -> K): List<T> = map { item ->
-        if (idSelector(item) == id) replacement else item
-    }
-
-    private fun List<Subtask>.markSubtask(subtaskId: String, status: SubtaskStatus): List<Subtask> = map { subtask ->
-        if (subtask.id == subtaskId) {
-            subtask.copy(status = status)
-        } else {
-            subtask.copy(children = subtask.children.markSubtask(subtaskId, status))
+    private fun <T, K> List<T>.replace(id: K, replacement: T, idSelector: (T) -> K): List<T> =
+        map { item ->
+            if (idSelector(item) == id) replacement else item
         }
-    }
+
+    private fun List<Subtask>.markSubtask(subtaskId: String, status: SubtaskStatus): List<Subtask> =
+        map { subtask ->
+            if (subtask.id == subtaskId) {
+                subtask.copy(status = status)
+            } else {
+                subtask.copy(children = subtask.children.markSubtask(subtaskId, status))
+            }
+        }
 
     private fun List<Subtask>.containsSubtask(subtaskId: String): Boolean = any { subtask ->
         subtask.id == subtaskId || subtask.children.containsSubtask(subtaskId)
     }
 
-    private fun List<Subtask>.flatten(): List<Subtask> = flatMap { subtask -> listOf(subtask) + subtask.children.flatten() }
+    private fun List<Subtask>.flatten(): List<Subtask> =
+        flatMap { subtask -> listOf(subtask) + subtask.children.flatten() }
 
-    private fun allRequiredSubtasksFinished(subtasks: List<Subtask>): Boolean = subtasks.flatten().all { subtask ->
-        !subtask.required || subtask.status != SubtaskStatus.PENDING
-    }
+    private fun allRequiredSubtasksFinished(subtasks: List<Subtask>): Boolean =
+        subtasks.flatten().all { subtask ->
+            !subtask.required || subtask.status != SubtaskStatus.PENDING
+        }
 
     private fun subtaskJournal(
         status: SubtaskStatus,

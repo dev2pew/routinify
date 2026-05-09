@@ -143,8 +143,8 @@ fun RoutinifyAppContent(
         batteryCard,
     ) {
         showBatteryDialog = database.userSettings.onboardingCompleted &&
-            !database.userSettings.batteryPromptSuppressed &&
-            batteryCard != BatteryOptimizationCard.GREEN
+                !database.userSettings.batteryPromptSuppressed &&
+                batteryCard != BatteryOptimizationCard.GREEN
     }
 
     if (!database.userSettings.onboardingCompleted) {
@@ -197,6 +197,7 @@ fun RoutinifyAppContent(
                                 editorTarget = when (currentDestination) {
                                     AppDestination.DASHBOARD,
                                     AppDestination.TASKS -> EditorTarget.NewTask
+
                                     AppDestination.ROUTINES -> EditorTarget.NewRoutine
                                     AppDestination.STATS,
                                     AppDestination.HELP,
@@ -233,7 +234,9 @@ fun RoutinifyAppContent(
                                 onEdit = { editorTarget = EditorTarget.EditTask(it.id) },
                                 onComplete = onCompleteTask,
                                 onReopen = onReopenTask,
-                                onDelete = { confirmationAction = ConfirmationAction.ArchiveTask(it) },
+                                onDelete = {
+                                    confirmationAction = ConfirmationAction.ArchiveTask(it)
+                                },
                                 onSubtask = onMarkTaskSubtask,
                             )
                         }
@@ -261,7 +264,9 @@ fun RoutinifyAppContent(
                                 onOpenDndSettings = onOpenDndSettings,
                                 onQuietHoursToggle = onQuietHoursToggle,
                                 onCreateBackup = onCreateBackup,
-                                onRestoreBackup = { confirmationAction = ConfirmationAction.RestoreBackup },
+                                onRestoreBackup = {
+                                    confirmationAction = ConfirmationAction.RestoreBackup
+                                },
                             )
                         }
                     }
@@ -342,6 +347,7 @@ private data class FabAction(
 private fun AppDestination.fabAction(): FabAction? = when (this) {
     AppDestination.DASHBOARD,
     AppDestination.TASKS -> FabAction(R.string.action_new_task)
+
     AppDestination.ROUTINES -> FabAction(R.string.action_new_routine)
     AppDestination.STATS,
     AppDestination.HELP,

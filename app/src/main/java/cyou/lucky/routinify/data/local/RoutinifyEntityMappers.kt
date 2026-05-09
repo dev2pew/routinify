@@ -4,10 +4,10 @@ import cyou.lucky.routinify.domain.BackupMetadata
 import cyou.lucky.routinify.domain.CompletionRecord
 import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.PausePeriod
-import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutineVersion
+import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.TaskVersion
 import cyou.lucky.routinify.domain.UserSettings

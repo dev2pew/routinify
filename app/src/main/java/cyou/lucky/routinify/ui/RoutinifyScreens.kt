@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -27,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +60,10 @@ fun LoadingScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.label_loading), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.label_loading),
+                style = MaterialTheme.typography.titleLarge
+            )
         }
     }
 }
@@ -98,8 +99,14 @@ fun OnboardingScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(pages[page].first), style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(pages[page].second), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(pages[page].first),
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        stringResource(pages[page].second),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                     Text(
                         stringResource(R.string.onboarding_page_counter, page + 1, pages.size),
                         style = MaterialTheme.typography.labelMedium,
@@ -139,7 +146,8 @@ fun DashboardScreen(
     val todayTasks = database.tasks.filter {
         it.scheduledAtEpochMillis in todayStart..todayEnd && it.status != ItemStatus.DELETED
     }
-    val todayOccurrences = database.occurrences.filter { it.scheduledAtEpochMillis in todayStart..todayEnd }
+    val todayOccurrences =
+        database.occurrences.filter { it.scheduledAtEpochMillis in todayStart..todayEnd }
     val overdue = database.tasks.filter { it.status == ItemStatus.MISSED }
     val stats = RoutinifyEngine.statistics(database)
 
@@ -314,7 +322,12 @@ fun StatisticsScreen(
                     Text(stringResource(R.string.stats_failure_rate, stats.failureRate.toInt()))
                     Text(stringResource(R.string.stats_longest_streak, stats.longestStreak))
                     Text(stringResource(R.string.stats_paused_days, stats.pausedDaysCount))
-                    Text(stringResource(R.string.stats_average_delay, stats.averageCompletionDelayMinutes))
+                    Text(
+                        stringResource(
+                            R.string.stats_average_delay,
+                            stats.averageCompletionDelayMinutes
+                        )
+                    )
                 }
             }
         }
@@ -325,7 +338,11 @@ fun StatisticsScreen(
             items(stats.completionHistoryByDate.entries.toList(), key = { it.key }) { entry ->
                 MetricCard(
                     title = entry.key,
-                    value = pluralStringResource(R.plurals.metric_completion_history, entry.value, entry.value),
+                    value = pluralStringResource(
+                        R.plurals.metric_completion_history,
+                        entry.value,
+                        entry.value
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -334,7 +351,9 @@ fun StatisticsScreen(
         if (database.journalRecords.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_journal)) }
         } else {
-            items(database.journalRecords.sortedByDescending { it.createdAtEpochMillis }, key = { it.id }) { entry ->
+            items(
+                database.journalRecords.sortedByDescending { it.createdAtEpochMillis },
+                key = { it.id }) { entry ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -354,7 +373,9 @@ fun StatisticsScreen(
         if (database.taskVersions.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_task_versions)) }
         } else {
-            items(database.taskVersions.sortedByDescending { it.createdAtEpochMillis }.take(10), key = { it.id }) { version ->
+            items(
+                database.taskVersions.sortedByDescending { it.createdAtEpochMillis }.take(10),
+                key = { it.id }) { version ->
                 MetricCard(
                     title = version.taskId.take(8),
                     value = stringResource(
@@ -371,7 +392,9 @@ fun StatisticsScreen(
         if (database.routineVersions.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_routine_versions)) }
         } else {
-            items(database.routineVersions.sortedByDescending { it.createdAtEpochMillis }.take(10), key = { it.id }) { version ->
+            items(
+                database.routineVersions.sortedByDescending { it.createdAtEpochMillis }.take(10),
+                key = { it.id }) { version ->
                 MetricCard(
                     title = version.routineId.take(8),
                     value = stringResource(
@@ -411,7 +434,11 @@ fun HelpScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(section.first), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(section.first),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(stringResource(section.second))
                 }
             }
@@ -448,7 +475,11 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(R.string.settings_dnd_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.settings_dnd_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(stringResource(R.string.settings_dnd_body))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onOpenDndSettings) { Text(stringResource(R.string.action_open_dnd)) }
@@ -473,7 +504,11 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(R.string.settings_backup_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.settings_backup_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(stringResource(R.string.settings_backup_body))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onCreateBackup) { Text(stringResource(R.string.action_create_backup)) }
@@ -488,13 +523,37 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.settings_storage_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.settings_storage_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(stringResource(R.string.settings_storage_tasks, database.tasks.size))
-                    Text(stringResource(R.string.settings_storage_task_versions, database.taskVersions.size))
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_task_versions,
+                            database.taskVersions.size
+                        )
+                    )
                     Text(stringResource(R.string.settings_storage_routines, database.routines.size))
-                    Text(stringResource(R.string.settings_storage_routine_versions, database.routineVersions.size))
-                    Text(stringResource(R.string.settings_storage_occurrences, database.occurrences.size))
-                    Text(stringResource(R.string.settings_storage_journal_records, database.journalRecords.size))
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_routine_versions,
+                            database.routineVersions.size
+                        )
+                    )
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_occurrences,
+                            database.occurrences.size
+                        )
+                    )
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_journal_records,
+                            database.journalRecords.size
+                        )
+                    )
                 }
             }
         }
@@ -511,7 +570,11 @@ private fun QuickActionsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.quick_actions_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.quick_actions_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
             Text(stringResource(R.string.quick_actions_body))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onCreateTask) { Text(stringResource(R.string.action_new_task)) }
@@ -530,15 +593,31 @@ private fun SummaryCards(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MetricCard(stringResource(R.string.summary_completed), stats.totalCompleted.toString(), Modifier.weight(1f))
-            MetricCard(stringResource(R.string.summary_missed), stats.totalMissed.toString(), Modifier.weight(1f))
+            MetricCard(
+                stringResource(R.string.summary_completed),
+                stats.totalCompleted.toString(),
+                Modifier.weight(1f)
+            )
+            MetricCard(
+                stringResource(R.string.summary_missed),
+                stats.totalMissed.toString(),
+                Modifier.weight(1f)
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MetricCard(stringResource(R.string.summary_success), "${stats.successRate.toInt()}%", Modifier.weight(1f))
-            MetricCard(stringResource(R.string.summary_streak), stats.currentStreak.toString(), Modifier.weight(1f))
+            MetricCard(
+                stringResource(R.string.summary_success),
+                "${stats.successRate.toInt()}%",
+                Modifier.weight(1f)
+            )
+            MetricCard(
+                stringResource(R.string.summary_streak),
+                stats.currentStreak.toString(),
+                Modifier.weight(1f)
+            )
         }
     }
 }
@@ -673,9 +752,18 @@ private fun OccurrenceCard(
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(routineName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        routineName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(RoutinifyEngine.formatDateTime(occurrence.scheduledAtEpochMillis))
-                    Text(stringResource(R.string.occurrence_version, occurrence.routineVersionId.take(8)))
+                    Text(
+                        stringResource(
+                            R.string.occurrence_version,
+                            occurrence.routineVersionId.take(8)
+                        )
+                    )
                 }
                 StatusChip(status = occurrence.status)
             }
@@ -722,9 +810,27 @@ private fun SubtaskList(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DONE) }) { Text(stringResource(R.string.action_done)) }
-                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.SKIPPED) }) { Text(stringResource(R.string.action_skip)) }
-                        OutlinedButton(onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DISMISSED) }) { Text(stringResource(R.string.action_dismiss)) }
+                        OutlinedButton(onClick = {
+                            onSubtask(
+                                ownerId,
+                                subtask.id,
+                                SubtaskStatus.DONE
+                            )
+                        }) { Text(stringResource(R.string.action_done)) }
+                        OutlinedButton(onClick = {
+                            onSubtask(
+                                ownerId,
+                                subtask.id,
+                                SubtaskStatus.SKIPPED
+                            )
+                        }) { Text(stringResource(R.string.action_skip)) }
+                        OutlinedButton(onClick = {
+                            onSubtask(
+                                ownerId,
+                                subtask.id,
+                                SubtaskStatus.DISMISSED
+                            )
+                        }) { Text(stringResource(R.string.action_dismiss)) }
                     }
                 }
             }
@@ -756,7 +862,11 @@ fun BatteryStatusCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.battery_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.battery_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
             Text(message)
             OutlinedButton(onClick = onOpenBatterySettings) { Text(stringResource(R.string.action_manage_battery_settings)) }
         }

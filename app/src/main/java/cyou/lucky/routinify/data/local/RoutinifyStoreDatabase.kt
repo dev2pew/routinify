@@ -13,30 +13,19 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
-import cyou.lucky.routinify.domain.BackupMetadata
-import cyou.lucky.routinify.domain.CompletionRecord
 import cyou.lucky.routinify.domain.DeadlineMode
 import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.ItemKind
 import cyou.lucky.routinify.domain.ItemStatus
-import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.NotificationPolicy
-import cyou.lucky.routinify.domain.PausePeriod
 import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RecurrenceRule
-import cyou.lucky.routinify.domain.RoutineDefinition
-import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutineSnapshot
-import cyou.lucky.routinify.domain.RoutineVersion
 import cyou.lucky.routinify.domain.Subtask
 import cyou.lucky.routinify.domain.SubtaskStatus
-import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.TaskSnapshot
-import cyou.lucky.routinify.domain.TaskVersion
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 @Entity(tableName = "store_state")
@@ -380,7 +369,8 @@ class RoutinifyConverters {
     fun recurrenceFrequencyToString(value: RecurrenceFrequency?): String? = value?.name
 
     @TypeConverter
-    fun stringToRecurrenceFrequency(value: String?): RecurrenceFrequency? = value?.let(RecurrenceFrequency::valueOf)
+    fun stringToRecurrenceFrequency(value: String?): RecurrenceFrequency? =
+        value?.let(RecurrenceFrequency::valueOf)
 
     @TypeConverter
     fun subtaskStatusToString(value: SubtaskStatus?): String? = value?.name
@@ -395,10 +385,12 @@ class RoutinifyConverters {
     fun stringToDeadlinePolicy(value: String?): DeadlinePolicy? = value?.let(json::decodeFromString)
 
     @TypeConverter
-    fun notificationPolicyToString(value: NotificationPolicy?): String? = value?.let(json::encodeToString)
+    fun notificationPolicyToString(value: NotificationPolicy?): String? =
+        value?.let(json::encodeToString)
 
     @TypeConverter
-    fun stringToNotificationPolicy(value: String?): NotificationPolicy? = value?.let(json::decodeFromString)
+    fun stringToNotificationPolicy(value: String?): NotificationPolicy? =
+        value?.let(json::decodeFromString)
 
     @TypeConverter
     fun notificationPoliciesToString(value: List<NotificationPolicy>?): String? =
@@ -432,7 +424,8 @@ class RoutinifyConverters {
     fun routineSnapshotToString(value: RoutineSnapshot?): String? = value?.let(json::encodeToString)
 
     @TypeConverter
-    fun stringToRoutineSnapshot(value: String?): RoutineSnapshot? = value?.let(json::decodeFromString)
+    fun stringToRoutineSnapshot(value: String?): RoutineSnapshot? =
+        value?.let(json::decodeFromString)
 
     @TypeConverter
     fun affectedRoutineIdsToString(value: List<String>?): String? =

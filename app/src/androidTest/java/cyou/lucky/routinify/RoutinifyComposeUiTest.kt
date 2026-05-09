@@ -43,7 +43,8 @@ class RoutinifyComposeUiTest {
             }
         }
 
-        composeRule.onNodeWithText(resources.getString(R.string.onboarding_plan_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.onboarding_plan_title))
+            .assertIsDisplayed()
         repeat(4) {
             composeRule.onNodeWithText(resources.getString(R.string.action_next)).performClick()
         }
@@ -63,7 +64,7 @@ class RoutinifyComposeUiTest {
             description = "Run the wash cycle",
             scheduledAtEpochMillis = System.currentTimeMillis() + 60_000,
             subtasks = emptyList(),
-            deadlinePolicy = cyou.lucky.routinify.domain.DeadlinePolicy(),
+            deadlinePolicy = DeadlinePolicy(),
             notificationPolicy = NotificationPolicy(enabled = false),
         ).tasks.single()
 
@@ -81,7 +82,8 @@ class RoutinifyComposeUiTest {
         }
 
         composeRule.onNodeWithText("Laundry").assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_complete)).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_complete))
+            .assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.action_edit)).assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.action_archive)).assertIsDisplayed()
     }
@@ -122,7 +124,8 @@ class RoutinifyComposeUiTest {
             }
         }
 
-        composeRule.onNodeWithText(resources.getString(R.string.quick_actions_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.quick_actions_title))
+            .assertIsDisplayed()
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_tasks)).performClick()
         composeRule.onNodeWithText("Laundry").assertIsDisplayed()
@@ -130,12 +133,16 @@ class RoutinifyComposeUiTest {
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_routines)).performClick()
         composeRule.onNodeWithText("Morning run").assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_generate)).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_generate))
+            .assertIsDisplayed()
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_settings)).performClick()
-        composeRule.onNodeWithText(resources.getString(R.string.settings_backup_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_restore_latest)).assertIsDisplayed()
-        composeRule.onAllNodesWithText(resources.getString(R.string.action_add)).assertCountEquals(0)
+        composeRule.onNodeWithText(resources.getString(R.string.settings_backup_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_restore_latest))
+            .assertIsDisplayed()
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_add))
+            .assertCountEquals(0)
     }
 
     private fun seededDatabase(): RoutinifyDatabase {

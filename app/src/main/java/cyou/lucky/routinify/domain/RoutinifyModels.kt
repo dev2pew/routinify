@@ -1,7 +1,7 @@
 package cyou.lucky.routinify.domain
 
-import java.io.Serializable as JavaSerializable
 import kotlinx.serialization.Serializable
+import java.io.Serializable as JavaSerializable
 
 @Serializable
 enum class ItemKind : JavaSerializable {
