@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -325,7 +323,12 @@ private fun BasicEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf("" to R.string.deadline_disabled, "30" to R.string.deadline_30m, "120" to R.string.deadline_2h, "1440" to R.string.deadline_1d).forEach { (value, labelRes) ->
+                    listOf(
+                        "" to R.string.deadline_disabled,
+                        "30" to R.string.deadline_30m,
+                        "120" to R.string.deadline_2h,
+                        "1440" to R.string.deadline_1d
+                    ).forEach { (value, labelRes) ->
                         FilterChip(
                             selected = deadline == value,
                             onClick = { deadline = value },
@@ -361,13 +364,15 @@ private fun BasicEditorDialog(
     )
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = startOfDay(selectedAtEpochMillis))
+        val datePickerState =
+            rememberDatePickerState(initialSelectedDateMillis = startOfDay(selectedAtEpochMillis))
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val selectedDate = datePickerState.selectedDateMillis ?: startOfDay(selectedAtEpochMillis)
+                        val selectedDate =
+                            datePickerState.selectedDateMillis ?: startOfDay(selectedAtEpochMillis)
                         selectedAtEpochMillis = mergeDate(selectedAtEpochMillis, selectedDate)
                         showDatePicker = false
                     },

@@ -80,12 +80,13 @@ class RoutinifyRepository(
     }
 
     suspend fun importBackup(source: Uri): RoutinifyDatabase {
-        val restored = appContext.contentResolver.openInputStream(source)?.bufferedReader().use { reader ->
-            requireNotNull(reader) {
-                appContext.getString(cyou.lucky.routinify.R.string.error_backup_import_failed)
+        val restored =
+            appContext.contentResolver.openInputStream(source)?.bufferedReader().use { reader ->
+                requireNotNull(reader) {
+                    appContext.getString(cyou.lucky.routinify.R.string.error_backup_import_failed)
+                }
+                json.decodeFromString<RoutinifyDatabase>(reader.readText())
             }
-            json.decodeFromString<RoutinifyDatabase>(reader.readText())
-        }
         RoutinifyEngine.validateBackup(restored)
         val validated = RoutinifyEngine.restoreCompleted(restored)
         save(validated)

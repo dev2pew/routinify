@@ -186,8 +186,8 @@ fun RoutinifyAppContent(
         batteryCard,
     ) {
         showBatteryDialog = database.userSettings.onboardingCompleted &&
-            !database.userSettings.batteryPromptSuppressed &&
-            batteryCard != BatteryOptimizationCard.GREEN
+                !database.userSettings.batteryPromptSuppressed &&
+                batteryCard != BatteryOptimizationCard.GREEN
     }
 
     if (!database.userSettings.onboardingCompleted) {
@@ -264,6 +264,7 @@ fun RoutinifyAppContent(
                                 editorTarget = when (currentDestination) {
                                     AppDestination.DASHBOARD,
                                     AppDestination.TASKS -> EditorTarget.NewTask
+
                                     AppDestination.ROUTINES -> EditorTarget.NewRoutine
                                     AppDestination.STATS,
                                     AppDestination.SETTINGS -> null
@@ -303,7 +304,9 @@ fun RoutinifyAppContent(
                                 onEdit = { editorTarget = EditorTarget.EditTask(it.id) },
                                 onComplete = onCompleteTask,
                                 onReopen = onReopenTask,
-                                onDelete = { confirmationAction = ConfirmationAction.ArchiveTask(it) },
+                                onDelete = {
+                                    confirmationAction = ConfirmationAction.ArchiveTask(it)
+                                },
                                 onSubtask = onMarkTaskSubtask,
                             )
                         }
@@ -415,6 +418,7 @@ private data class FabAction(
 private fun AppDestination.fabAction(): FabAction? = when (this) {
     AppDestination.DASHBOARD,
     AppDestination.TASKS -> FabAction(R.string.action_new_task, Icons.Rounded.AddTask)
+
     AppDestination.ROUTINES -> FabAction(R.string.action_new_routine, Icons.Rounded.EventRepeat)
     AppDestination.STATS,
     AppDestination.SETTINGS -> null

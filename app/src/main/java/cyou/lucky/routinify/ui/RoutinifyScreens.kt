@@ -1,8 +1,8 @@
 package cyou.lucky.routinify.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,14 +36,11 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlaylistAddCheckCircle
-import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SwapVert
@@ -103,7 +100,6 @@ import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.max
 import kotlin.math.min
@@ -304,7 +300,8 @@ fun DashboardScreen(
     val todayTasks = database.tasks.filter {
         it.scheduledAtEpochMillis in todayStart..todayEnd && it.status != ItemStatus.DELETED
     }
-    val todayOccurrences = database.occurrences.filter { it.scheduledAtEpochMillis in todayStart..todayEnd }
+    val todayOccurrences =
+        database.occurrences.filter { it.scheduledAtEpochMillis in todayStart..todayEnd }
     val upcomingTasks = database.tasks.filter {
         it.scheduledAtEpochMillis > todayEnd && it.status == ItemStatus.PENDING
     }.sortedBy { it.scheduledAtEpochMillis }.take(4)
@@ -520,14 +517,41 @@ fun StatisticsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    StatLine(Icons.Rounded.CheckCircle, stringResource(R.string.stats_done_on_time, stats.doneOnTime))
-                    StatLine(Icons.Rounded.WarningAmber, stringResource(R.string.stats_done_late, stats.doneLate))
-                    StatLine(Icons.Rounded.SkipNext, stringResource(R.string.stats_skipped_subtasks, stats.skipped))
-                    StatLine(Icons.Rounded.Archive, stringResource(R.string.stats_dismissed_subtasks, stats.dismissed))
-                    StatLine(Icons.AutoMirrored.Rounded.TrendingUp, stringResource(R.string.stats_failure_rate, stats.failureRate.toInt()))
-                    StatLine(Icons.Rounded.Bolt, stringResource(R.string.stats_longest_streak, stats.longestStreak))
-                    StatLine(Icons.Rounded.EventRepeat, stringResource(R.string.stats_paused_days, stats.pausedDaysCount))
-                    StatLine(Icons.Rounded.Schedule, stringResource(R.string.stats_average_delay, stats.averageCompletionDelayMinutes))
+                    StatLine(
+                        Icons.Rounded.CheckCircle,
+                        stringResource(R.string.stats_done_on_time, stats.doneOnTime)
+                    )
+                    StatLine(
+                        Icons.Rounded.WarningAmber,
+                        stringResource(R.string.stats_done_late, stats.doneLate)
+                    )
+                    StatLine(
+                        Icons.Rounded.SkipNext,
+                        stringResource(R.string.stats_skipped_subtasks, stats.skipped)
+                    )
+                    StatLine(
+                        Icons.Rounded.Archive,
+                        stringResource(R.string.stats_dismissed_subtasks, stats.dismissed)
+                    )
+                    StatLine(
+                        Icons.AutoMirrored.Rounded.TrendingUp,
+                        stringResource(R.string.stats_failure_rate, stats.failureRate.toInt())
+                    )
+                    StatLine(
+                        Icons.Rounded.Bolt,
+                        stringResource(R.string.stats_longest_streak, stats.longestStreak)
+                    )
+                    StatLine(
+                        Icons.Rounded.EventRepeat,
+                        stringResource(R.string.stats_paused_days, stats.pausedDaysCount)
+                    )
+                    StatLine(
+                        Icons.Rounded.Schedule,
+                        stringResource(
+                            R.string.stats_average_delay,
+                            stats.averageCompletionDelayMinutes
+                        )
+                    )
                 }
             }
         }
@@ -538,7 +562,11 @@ fun StatisticsScreen(
             items(completionPoints, key = { it.date.toString() }) { point ->
                 MetricCard(
                     title = point.date.format(historyDateFormatter),
-                    value = pluralStringResource(R.plurals.metric_completion_history, point.count, point.count),
+                    value = pluralStringResource(
+                        R.plurals.metric_completion_history,
+                        point.count,
+                        point.count
+                    ),
                     icon = Icons.Rounded.BarChart,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -548,7 +576,9 @@ fun StatisticsScreen(
         if (database.journalRecords.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_journal)) }
         } else {
-            items(database.journalRecords.sortedByDescending { it.createdAtEpochMillis }, key = { it.id }) { entry ->
+            items(
+                database.journalRecords.sortedByDescending { it.createdAtEpochMillis },
+                key = { it.id }) { entry ->
                 ElevatedCard(
                     colors = CardDefaults.elevatedCardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -569,7 +599,9 @@ fun StatisticsScreen(
         if (database.taskVersions.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_task_versions)) }
         } else {
-            items(database.taskVersions.sortedByDescending { it.createdAtEpochMillis }.take(10), key = { it.id }) { version ->
+            items(
+                database.taskVersions.sortedByDescending { it.createdAtEpochMillis }.take(10),
+                key = { it.id }) { version ->
                 MetricCard(
                     title = version.taskId.take(8),
                     value = stringResource(
@@ -587,7 +619,9 @@ fun StatisticsScreen(
         if (database.routineVersions.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_routine_versions)) }
         } else {
-            items(database.routineVersions.sortedByDescending { it.createdAtEpochMillis }.take(10), key = { it.id }) { version ->
+            items(
+                database.routineVersions.sortedByDescending { it.createdAtEpochMillis }.take(10),
+                key = { it.id }) { version ->
                 MetricCard(
                     title = version.routineId.take(8),
                     value = stringResource(
@@ -610,10 +644,26 @@ fun HelpScreen(
 ) {
     val sections = listOf(
         HelpSection(R.string.help_tasks_title, R.string.help_tasks_body, Icons.Rounded.AddTask),
-        HelpSection(R.string.help_routines_title, R.string.help_routines_body, Icons.Rounded.EventRepeat),
-        HelpSection(R.string.help_deadlines_title, R.string.help_deadlines_body, Icons.Rounded.HourglassTop),
-        HelpSection(R.string.help_statistics_title, R.string.help_statistics_body, Icons.Rounded.BarChart),
-        HelpSection(R.string.help_notifications_title, R.string.help_notifications_body, Icons.Rounded.Alarm),
+        HelpSection(
+            R.string.help_routines_title,
+            R.string.help_routines_body,
+            Icons.Rounded.EventRepeat
+        ),
+        HelpSection(
+            R.string.help_deadlines_title,
+            R.string.help_deadlines_body,
+            Icons.Rounded.HourglassTop
+        ),
+        HelpSection(
+            R.string.help_statistics_title,
+            R.string.help_statistics_body,
+            Icons.Rounded.BarChart
+        ),
+        HelpSection(
+            R.string.help_notifications_title,
+            R.string.help_notifications_body,
+            Icons.Rounded.Alarm
+        ),
         HelpSection(R.string.help_backup_title, R.string.help_backup_body, Icons.Rounded.Backup),
     )
     LazyColumn(
@@ -632,8 +682,15 @@ fun HelpScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(section.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            section.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         Text(
                             stringResource(section.titleResId),
                             style = MaterialTheme.typography.titleMedium,
@@ -683,7 +740,11 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         Text(
                             stringResource(R.string.settings_help_title),
                             style = MaterialTheme.typography.titleMedium,
@@ -704,8 +765,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         Text(
                             stringResource(R.string.settings_theme_title),
                             style = MaterialTheme.typography.titleMedium,
@@ -783,8 +851,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Backup,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         Text(
                             stringResource(R.string.settings_backup_title),
                             style = MaterialTheme.typography.titleMedium,
@@ -814,11 +889,31 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(stringResource(R.string.settings_storage_tasks, database.tasks.size))
-                    Text(stringResource(R.string.settings_storage_task_versions, database.taskVersions.size))
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_task_versions,
+                            database.taskVersions.size
+                        )
+                    )
                     Text(stringResource(R.string.settings_storage_routines, database.routines.size))
-                    Text(stringResource(R.string.settings_storage_routine_versions, database.routineVersions.size))
-                    Text(stringResource(R.string.settings_storage_occurrences, database.occurrences.size))
-                    Text(stringResource(R.string.settings_storage_journal_records, database.journalRecords.size))
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_routine_versions,
+                            database.routineVersions.size
+                        )
+                    )
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_occurrences,
+                            database.occurrences.size
+                        )
+                    )
+                    Text(
+                        stringResource(
+                            R.string.settings_storage_journal_records,
+                            database.journalRecords.size
+                        )
+                    )
                 }
             }
         }
@@ -946,7 +1041,10 @@ private fun StatisticsHighlights(
             )
             HighlightedMetricCard(
                 title = stringResource(R.string.stats_average_delay_short),
-                value = stringResource(R.string.stats_average_delay_value, stats.averageCompletionDelayMinutes),
+                value = stringResource(
+                    R.string.stats_average_delay_value,
+                    stats.averageCompletionDelayMinutes
+                ),
                 supporting = stringResource(R.string.stats_failure_rate, stats.failureRate.toInt()),
                 icon = Icons.Rounded.Schedule,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -1135,7 +1233,10 @@ private fun CompletionActivityCard(
                         val barHeight = (point.count / maxCount.toFloat()) * size.height
                         drawRoundRect(
                             color = barColor,
-                            topLeft = androidx.compose.ui.geometry.Offset(left, size.height - barHeight),
+                            topLeft = androidx.compose.ui.geometry.Offset(
+                                left,
+                                size.height - barHeight
+                            ),
                             size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
                             cornerRadius = CornerRadius(12.dp.toPx()),
                         )
@@ -1177,7 +1278,10 @@ private fun CompletionHeatmapCard(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = stringResource(R.string.chart_monthly_heatmap, month.format(heatmapMonthFormatter)),
+                text = stringResource(
+                    R.string.chart_monthly_heatmap,
+                    month.format(heatmapMonthFormatter)
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -1190,7 +1294,12 @@ private fun CompletionHeatmapCard(
                     val containerColor = if (cell.count == 0) {
                         MaterialTheme.colorScheme.surfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = min(0.35f + intensity * 0.55f, 1f))
+                        MaterialTheme.colorScheme.primary.copy(
+                            alpha = min(
+                                0.35f + intensity * 0.55f,
+                                1f
+                            )
+                        )
                     }
                     val cellDescription = stringResource(
                         R.string.chart_heatmap_cell,
@@ -1671,8 +1780,15 @@ fun BatteryStatusCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
                 Text(
                     stringResource(R.string.battery_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -1767,7 +1883,10 @@ private fun FilledActionButton(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(icon, contentDescription = null)
             Text(label)
         }
@@ -1779,7 +1898,10 @@ private fun StatLine(
     icon: ImageVector,
     label: String,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(label)
     }
@@ -1859,7 +1981,9 @@ private fun RoutineHistoryDialog(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(orderedOccurrences, key = { _, occurrence -> occurrence.id }) { _, occurrence ->
+                    itemsIndexed(
+                        orderedOccurrences,
+                        key = { _, occurrence -> occurrence.id }) { _, occurrence ->
                         OccurrenceCard(
                             occurrence = occurrence,
                             routineName = routine.name,

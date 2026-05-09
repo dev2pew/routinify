@@ -7,28 +7,26 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.DeadlinePolicy
-import cyou.lucky.routinify.domain.ItemStatus
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RecurrenceRule
-import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.UserSettings
 import cyou.lucky.routinify.ui.DashboardScreen
 import cyou.lucky.routinify.ui.OnboardingScreen
-import cyou.lucky.routinify.ui.RoutinifyAppContent
 import cyou.lucky.routinify.ui.RoutinesScreen
+import cyou.lucky.routinify.ui.RoutinifyAppContent
 import cyou.lucky.routinify.ui.TasksScreen
 import cyou.lucky.routinify.ui.formatDisplayDateTime
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
@@ -261,8 +259,10 @@ class RoutinifyComposeUiTest {
             resources.getString(R.string.action_sort_newest_first),
         ).performClick()
 
-        val oldestTopAfter = composeRule.onNodeWithText(oldest).fetchSemanticsNode().boundsInRoot.top
-        val newestTopAfter = composeRule.onNodeWithText(newest).fetchSemanticsNode().boundsInRoot.top
+        val oldestTopAfter =
+            composeRule.onNodeWithText(oldest).fetchSemanticsNode().boundsInRoot.top
+        val newestTopAfter =
+            composeRule.onNodeWithText(newest).fetchSemanticsNode().boundsInRoot.top
         assertTrue(newestTopAfter < oldestTopAfter)
     }
 
@@ -449,7 +449,8 @@ class RoutinifyComposeUiTest {
             toEpochMillis = now + 12L * 24L * 60L * 60L * 1000L,
             at = now,
         )
-        val todayOccurrence = generated.occurrences.minBy { kotlin.math.abs(it.scheduledAtEpochMillis - now) }
+        val todayOccurrence =
+            generated.occurrences.minBy { kotlin.math.abs(it.scheduledAtEpochMillis - now) }
         return generated.copy(
             occurrences = generated.occurrences.map { occurrence ->
                 if (occurrence.id == todayOccurrence.id) {

@@ -22,7 +22,11 @@ fun formatDisplayDateTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefau
         .toLocalDateTime()
         .format(displayFormatter)
 
-fun formatRelativeDateTime(context: Context, epochMillis: Long, now: Long = System.currentTimeMillis()): String =
+fun formatRelativeDateTime(
+    context: Context,
+    epochMillis: Long,
+    now: Long = System.currentTimeMillis()
+): String =
     DateUtils.getRelativeTimeSpanString(
         epochMillis,
         now,

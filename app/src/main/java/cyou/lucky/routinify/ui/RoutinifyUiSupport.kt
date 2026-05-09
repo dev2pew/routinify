@@ -77,14 +77,14 @@ internal fun selectCurrentRoutineOccurrence(
     val actionableToday = occurrences
         .filter {
             (it.status == ItemStatus.PENDING || it.status == ItemStatus.MISSED) &&
-                it.scheduledAtEpochMillis.toLocalDate(zoneId) == today
+                    it.scheduledAtEpochMillis.toLocalDate(zoneId) == today
         }
         .minByOrNull { it.scheduledAtEpochMillis }
     if (actionableToday != null) return actionableToday
     return occurrences
         .filter {
             it.status == ItemStatus.PENDING &&
-                it.scheduledAtEpochMillis > now
+                    it.scheduledAtEpochMillis > now
         }
         .minByOrNull { it.scheduledAtEpochMillis }
 }
