@@ -159,7 +159,6 @@ fun RoutineEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String) -> Unit,
 ) {
-    val defaultSubtasks = stringResource(R.string.editor_default_routine_subtasks)
     val defaultFrequency = stringResource(R.string.editor_default_frequency_daily)
     val defaultDeadline = stringResource(R.string.editor_default_routine_deadline)
     BasicEditorDialog(
@@ -167,7 +166,7 @@ fun RoutineEditorDialog(
         initialName = initialName,
         initialDescription = initialDescription,
         initialSchedule = initialSchedule,
-        initialSubtasks = initialSubtasks.ifBlank { defaultSubtasks },
+        initialSubtasks = initialSubtasks,
         initialFrequency = initialFrequency.ifBlank { defaultFrequency },
         initialDeadline = initialDeadline.ifBlank { defaultDeadline },
         showFrequency = true,

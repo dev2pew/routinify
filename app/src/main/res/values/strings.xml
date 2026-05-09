@@ -42,10 +42,13 @@
     <string name="action_pick_time">Pick time</string>
     <string name="action_add_subtask">Add subtask</string>
     <string name="action_history">History</string>
+    <string name="action_mark_pending">Mark pending</string>
     <string name="action_open_help">Open help</string>
     <string name="action_export_backup">Export backup</string>
     <string name="action_import_backup">Import backup</string>
     <string name="action_save_internal_backup">Save internal backup</string>
+    <string name="action_sort_newest_first">Sort newest first</string>
+    <string name="action_sort_oldest_first">Sort oldest first</string>
     <string name="onboarding_plan_title">Plan tasks</string>
     <string name="onboarding_plan_body">Create one-time tasks with date, time, deadline, reminders, and nested subtasks.</string>
     <string name="onboarding_track_title">Track routines</string>
@@ -75,14 +78,16 @@
     <string name="section_routine_definitions">Routine definitions</string>
     <string name="empty_routines">No routines yet. Use + to create a recurring routine.</string>
     <string name="section_generated_occurrences">Generated occurrences</string>
-    <string name="empty_generated_occurrences">No occurrences generated. Tap Generate or create a routine.</string>
+    <string name="empty_generated_occurrences">No occurrences generated. Use the generate action or create a routine.</string>
     <string name="routine_header">%1$s · v%2$d · starts %3$s</string>
     <string name="routine_history_count">%1$d occurrence(s) recorded</string>
     <string name="occurrence_version">version: %1$s</string>
     <string name="frequency_daily">daily</string>
     <string name="frequency_weekly">weekly</string>
     <string name="frequency_monthly">monthly</string>
+    <string name="section_visual_statistics">Visual statistics</string>
     <string name="section_detailed_statistics">Detailed statistics</string>
+    <string name="section_current_occurrence">Current occurrence</string>
     <string name="stats_done_on_time">Done on time: %1$d</string>
     <string name="stats_done_late">Done late: %1$d</string>
     <string name="stats_skipped_subtasks">Skipped subtasks: %1$d</string>
@@ -91,8 +96,16 @@
     <string name="stats_longest_streak">Longest streak: %1$d</string>
     <string name="stats_paused_days">Paused days: %1$d</string>
     <string name="stats_average_delay">Average delay: %1$d min</string>
+    <string name="stats_average_delay_short">Avg delay</string>
+    <string name="stats_average_delay_value">%1$d min</string>
     <string name="section_completion_history">Completion history</string>
     <string name="empty_completion_history">No completed records yet.</string>
+    <string name="chart_status_distribution">Status distribution</string>
+    <string name="chart_status_distribution_center">completed</string>
+    <string name="chart_status_distribution_row">%1$s · %2$d</string>
+    <string name="chart_recent_completion">Recent completion activity</string>
+    <string name="chart_monthly_heatmap">Monthly heatmap · %1$s</string>
+    <string name="chart_heatmap_cell">%1$s · %2$d completion(s)</string>
     <string name="section_journal_log">Journal / audit log</string>
     <string name="empty_journal">No journal events yet.</string>
     <string name="section_task_versions">Recent task versions</string>
@@ -101,6 +114,7 @@
     <string name="empty_routine_versions">No routine versions recorded yet.</string>
     <string name="version_history_entry">v%1$d · %2$s · %3$s</string>
     <string name="version_reason_unknown">no reason recorded</string>
+    <string name="dialog_routine_history_title">%1$s history</string>
     <string name="help_tasks_title">Tasks</string>
     <string name="help_tasks_body">One-time items with optional nested subtasks. Complete required subtasks before completing the parent task.</string>
     <string name="help_routines_title">Routines</string>
@@ -151,9 +165,6 @@
     <string name="editor_version_note">Every edit creates a new immutable version. Completion history keeps references to the old version.</string>
     <string name="editor_subtasks_hint">Use + to add a subtask. Tap a chip to remove it.</string>
     <string name="editor_default_task_deadline">120</string>
-    <string name="editor_default_routine_subtasks">load clothes
-enable washing machine
-hang clothes</string>
     <string name="editor_default_frequency_daily">daily</string>
     <string name="editor_default_routine_deadline">240</string>
     <string name="dialog_battery_title">Battery optimization</string>
@@ -171,9 +182,11 @@ hang clothes</string>
     <string name="status_paused">paused</string>
     <string name="status_archived">archived</string>
     <string name="status_deleted">deleted</string>
+    <string name="subtask_chip_description">%1$s, %2$s</string>
     <string name="message_action_failed">Action failed.</string>
     <string name="message_initialize_failed">Could not load app data.</string>
     <string name="message_battery_prompt_hidden">Battery prompt hidden. You can still manage it from Settings.</string>
+    <string name="message_dnd_settings_unavailable">System Do Not Disturb settings are not available on this device.</string>
     <string name="message_task_created">Task created.</string>
     <string name="message_task_edited">Task edited and versioned.</string>
     <string name="message_routine_created">Routine created.</string>

@@ -2,6 +2,8 @@ package cyou.lucky.routinify.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,15 +11,18 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -41,6 +46,7 @@ import androidx.compose.material.icons.rounded.PlaylistAddCheckCircle
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
@@ -49,10 +55,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -68,11 +77,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -91,6 +103,10 @@ import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.max
+import kotlin.math.min
 
 @Composable
 fun LoadingScreen(
@@ -163,6 +179,8 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -427,11 +445,15 @@ fun RoutinesScreen(
             item { EmptyCard(message = stringResource(R.string.empty_routines)) }
         } else {
             items(database.routines, key = { it.id }) { routine ->
+                val routineOccurrences = database.occurrences.filter { it.routineId == routine.id }
                 RoutineCard(
                     routine = routine,
                     versionCount = database.routineVersions.count { it.routineId == routine.id },
-                    occurrenceCount = database.occurrences.count { it.routineId == routine.id },
+                    occurrenceCount = routineOccurrences.size,
+                    currentOccurrence = selectCurrentRoutineOccurrence(routineOccurrences),
                     onEdit = onEdit,
+                    onCompleteOccurrence = onCompleteOccurrence,
+                    onSubtask = onSubtask,
                     onPause = onPause,
                     onResume = onResume,
                     onHistory = { selectedRoutineId = routine.id },
@@ -443,9 +465,7 @@ fun RoutinesScreen(
     if (selectedRoutine != null) {
         RoutineHistoryDialog(
             routine = selectedRoutine,
-            occurrences = database.occurrences
-                .filter { it.routineId == selectedRoutine.id }
-                .sortedByDescending { it.scheduledAtEpochMillis },
+            occurrences = database.occurrences.filter { it.routineId == selectedRoutine.id },
             onDismiss = { selectedRoutineId = null },
             onCompleteOccurrence = onCompleteOccurrence,
             onSubtask = onSubtask,
@@ -459,6 +479,9 @@ fun StatisticsScreen(
     modifier: Modifier = Modifier,
 ) {
     val stats = RoutinifyEngine.statistics(database)
+    val completionPoints = remember(stats.completionHistoryByDate) {
+        mapCompletionHistoryPoints(stats.completionHistoryByDate)
+    }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -466,6 +489,26 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { SummaryCards(stats = stats) }
+        item { SectionTitle(value = stringResource(R.string.section_visual_statistics)) }
+        item { StatisticsHighlights(stats = stats) }
+        item {
+            StatusDistributionCard(
+                stats = stats,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            CompletionActivityCard(
+                points = completionPoints,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            CompletionHeatmapCard(
+                points = completionPoints,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         item { SectionTitle(value = stringResource(R.string.section_detailed_statistics)) }
         item {
             ElevatedCard(
@@ -492,10 +535,10 @@ fun StatisticsScreen(
         if (stats.completionHistoryByDate.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_completion_history)) }
         } else {
-            items(stats.completionHistoryByDate.entries.toList(), key = { it.key }) { entry ->
+            items(completionPoints, key = { it.date.toString() }) { point ->
                 MetricCard(
-                    title = entry.key,
-                    value = pluralStringResource(R.plurals.metric_completion_history, entry.value, entry.value),
+                    title = point.date.format(historyDateFormatter),
+                    value = pluralStringResource(R.plurals.metric_completion_history, point.count, point.count),
                     icon = Icons.Rounded.BarChart,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -788,6 +831,7 @@ private fun QuickActionsCard(
     onCreateRoutine: () -> Unit,
 ) {
     ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -858,6 +902,319 @@ private fun SummaryCards(
                 icon = Icons.Rounded.Bolt,
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+@Composable
+private fun StatisticsHighlights(
+    stats: StatisticsSummary,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HighlightedMetricCard(
+                title = stringResource(R.string.summary_success),
+                value = "${stats.successRate.toInt()}%",
+                supporting = stringResource(R.string.stats_done_on_time, stats.doneOnTime),
+                icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            HighlightedMetricCard(
+                title = stringResource(R.string.summary_missed),
+                value = stats.totalMissed.toString(),
+                supporting = stringResource(R.string.stats_done_late, stats.doneLate),
+                icon = Icons.Rounded.WarningAmber,
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HighlightedMetricCard(
+                title = stringResource(R.string.summary_streak),
+                value = stats.currentStreak.toString(),
+                supporting = stringResource(R.string.stats_longest_streak, stats.longestStreak),
+                icon = Icons.Rounded.Bolt,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            HighlightedMetricCard(
+                title = stringResource(R.string.stats_average_delay_short),
+                value = stringResource(R.string.stats_average_delay_value, stats.averageCompletionDelayMinutes),
+                supporting = stringResource(R.string.stats_failure_rate, stats.failureRate.toInt()),
+                icon = Icons.Rounded.Schedule,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HighlightedMetricCard(
+    title: String,
+    value: String,
+    supporting: String,
+    icon: ImageVector,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    ElevatedCard(
+        modifier = modifier,
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = containerColor,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusDistributionCard(
+    stats: StatisticsSummary,
+    modifier: Modifier = Modifier,
+) {
+    val segments = remember(stats.statusDistribution) {
+        mapStatusDistributionSegments(stats.statusDistribution)
+    }
+    val coloredSegments = segments.map { segment ->
+        segment to itemStatusColor(segment.status)
+    }
+    ElevatedCard(
+        modifier = modifier,
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.chart_status_distribution),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            if (coloredSegments.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.empty_completion_history),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .size(180.dp)
+                            .aspectRatio(1f),
+                    ) {
+                        var startAngle = -90f
+                        val strokeWidth = 26.dp.toPx()
+                        coloredSegments.forEach { (segment, color) ->
+                            val sweepAngle = segment.fraction * 360f
+                            drawArc(
+                                color = color,
+                                startAngle = startAngle,
+                                sweepAngle = sweepAngle,
+                                useCenter = false,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth),
+                            )
+                            startAngle += sweepAngle
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stats.totalCompleted.toString(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.chart_status_distribution_center),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    coloredSegments.forEach { (segment, color) ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Canvas(modifier = Modifier.size(12.dp)) {
+                                drawRoundRect(
+                                    color = color,
+                                    cornerRadius = CornerRadius(4.dp.toPx()),
+                                )
+                            }
+                            Text(
+                                text = stringResource(
+                                    R.string.chart_status_distribution_row,
+                                    stringResource(segment.status.labelResId()),
+                                    segment.count,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletionActivityCard(
+    points: List<CompletionHistoryPoint>,
+    modifier: Modifier = Modifier,
+) {
+    val recentPoints = remember(points) { points.takeLast(7) }
+    val maxCount = remember(recentPoints) { max(1, recentPoints.maxOfOrNull { it.count } ?: 1) }
+    val barColor = MaterialTheme.colorScheme.primary
+    ElevatedCard(
+        modifier = modifier,
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.chart_recent_completion),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            if (recentPoints.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.empty_completion_history),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                ) {
+                    val barCount = recentPoints.size
+                    val spacing = 12.dp.toPx()
+                    val totalSpacing = spacing * (barCount - 1).coerceAtLeast(0)
+                    val barWidth = (size.width - totalSpacing) / barCount.toFloat()
+                    recentPoints.forEachIndexed { index, point ->
+                        val left = index * (barWidth + spacing)
+                        val barHeight = (point.count / maxCount.toFloat()) * size.height
+                        drawRoundRect(
+                            color = barColor,
+                            topLeft = androidx.compose.ui.geometry.Offset(left, size.height - barHeight),
+                            size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
+                            cornerRadius = CornerRadius(12.dp.toPx()),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    recentPoints.forEach { point ->
+                        Text(
+                            text = point.date.format(recentHistoryLabelFormatter),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CompletionHeatmapCard(
+    points: List<CompletionHistoryPoint>,
+    modifier: Modifier = Modifier,
+) {
+    val month = remember(points) { resolveHeatmapMonth(points) }
+    val cells = remember(points, month) { buildMonthlyHeatmapCells(points, month) }
+    val maxCount = remember(cells) { max(1, cells.maxOfOrNull { it.count } ?: 1) }
+    ElevatedCard(
+        modifier = modifier,
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.chart_monthly_heatmap, month.format(heatmapMonthFormatter)),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                cells.forEach { cell ->
+                    val intensity = cell.count / maxCount.toFloat()
+                    val containerColor = if (cell.count == 0) {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = min(0.35f + intensity * 0.55f, 1f))
+                    }
+                    val cellDescription = stringResource(
+                        R.string.chart_heatmap_cell,
+                        cell.date,
+                        cell.count,
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .semantics {
+                                contentDescription = cellDescription
+                            },
+                        shape = MaterialTheme.shapes.small,
+                        color = containerColor,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = cell.date.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -950,7 +1307,10 @@ private fun RoutineCard(
     routine: RoutineDefinition,
     versionCount: Int,
     occurrenceCount: Int,
+    currentOccurrence: RoutineOccurrence?,
     onEdit: (RoutineDefinition) -> Unit,
+    onCompleteOccurrence: (String) -> Unit,
+    onSubtask: (String, String, SubtaskStatus) -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
     onHistory: () -> Unit,
@@ -1010,11 +1370,13 @@ private fun RoutineCard(
             if (routine.description.isNotBlank()) {
                 Text(routine.description)
             }
-            CompactSubtaskCloud(
-                subtasks = routine.subtasks,
-                ownerId = routine.id,
-                onSubtask = null,
-            )
+            if (currentOccurrence != null) {
+                CurrentOccurrenceCard(
+                    occurrence = currentOccurrence,
+                    onCompleteOccurrence = onCompleteOccurrence,
+                    onSubtask = onSubtask,
+                )
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1100,6 +1462,62 @@ private fun OccurrenceCard(
     }
 }
 
+@Composable
+private fun CurrentOccurrenceCard(
+    occurrence: RoutineOccurrence,
+    onCompleteOccurrence: (String) -> Unit,
+    onSubtask: (String, String, SubtaskStatus) -> Unit,
+) {
+    val context = LocalContext.current
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = statusChipColor(occurrence.status).copy(alpha = 0.5f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.section_current_occurrence),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = formatRelativeDateTime(context, occurrence.scheduledAtEpochMillis),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = formatDisplayDateTime(occurrence.scheduledAtEpochMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                StatusChip(status = occurrence.status)
+            }
+            CompactSubtaskCloud(
+                subtasks = occurrence.subtasks,
+                ownerId = occurrence.id,
+                onSubtask = onSubtask,
+            )
+            if (occurrence.status == ItemStatus.PENDING || occurrence.status == ItemStatus.MISSED) {
+                Button(onClick = { onCompleteOccurrence(occurrence.id) }) {
+                    Text(stringResource(R.string.action_complete_occurrence))
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompactSubtaskCloud(
@@ -1108,6 +1526,7 @@ private fun CompactSubtaskCloud(
     onSubtask: ((String, String, SubtaskStatus) -> Unit)?,
 ) {
     if (subtasks.isEmpty()) return
+    var expandedSubtaskId by rememberSaveable(ownerId) { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.section_subtasks),
@@ -1118,29 +1537,109 @@ private fun CompactSubtaskCloud(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             subtasks.forEach { subtask ->
-                AssistChip(
-                    onClick = {},
-                    label = { Text(stringResource(R.string.subtask_bullet, subtask.name)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = subtask.status.icon(),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                SubtaskActionChip(
+                    subtask = subtask,
+                    expanded = expandedSubtaskId == subtask.id,
+                    onExpand = { expandedSubtaskId = subtask.id },
+                    onDismiss = { expandedSubtaskId = null },
+                    onStatusChange = if (onSubtask == null) {
+                        null
+                    } else {
+                        { status -> onSubtask(ownerId, subtask.id, status) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubtaskActionChip(
+    subtask: Subtask,
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onDismiss: () -> Unit,
+    onStatusChange: ((SubtaskStatus) -> Unit)?,
+) {
+    val description = stringResource(
+        R.string.subtask_chip_description,
+        subtask.name,
+        stringResource(subtask.status.labelResId()),
+    )
+    Box {
+        Surface(
+            modifier = Modifier
+                .then(
+                    if (onStatusChange == null) {
+                        Modifier
+                    } else {
+                        Modifier.combinedClickable(
+                            onClick = onExpand,
+                            onLongClick = {
+                                if (subtask.status != SubtaskStatus.PENDING) {
+                                    onStatusChange(SubtaskStatus.PENDING)
+                                    onDismiss()
+                                }
+                            },
                         )
                     },
                 )
-                if (onSubtask != null && subtask.status == SubtaskStatus.PENDING) {
-                    AssistChip(
-                        onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DONE) },
-                        label = { Text(stringResource(R.string.action_done)) },
+                .semantics {
+                    contentDescription = description
+                },
+            shape = MaterialTheme.shapes.large,
+            color = subtaskChipColor(subtask.status),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = subtask.status.icon(),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = subtask.name,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        if (onStatusChange != null) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = onDismiss,
+            ) {
+                if (subtask.status == SubtaskStatus.PENDING) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_done)) },
+                        onClick = {
+                            onStatusChange(SubtaskStatus.DONE)
+                            onDismiss()
+                        },
                     )
-                    AssistChip(
-                        onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.SKIPPED) },
-                        label = { Text(stringResource(R.string.action_skip)) },
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_skip)) },
+                        onClick = {
+                            onStatusChange(SubtaskStatus.SKIPPED)
+                            onDismiss()
+                        },
                     )
-                    AssistChip(
-                        onClick = { onSubtask(ownerId, subtask.id, SubtaskStatus.DISMISSED) },
-                        label = { Text(stringResource(R.string.action_dismiss)) },
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_dismiss)) },
+                        onClick = {
+                            onStatusChange(SubtaskStatus.DISMISSED)
+                            onDismiss()
+                        },
+                    )
+                } else {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_mark_pending)) },
+                        onClick = {
+                            onStatusChange(SubtaskStatus.PENDING)
+                            onDismiss()
+                        },
                     )
                 }
             }
@@ -1310,14 +1809,57 @@ private fun RoutineHistoryDialog(
     onCompleteOccurrence: (String) -> Unit,
     onSubtask: (String, String, SubtaskStatus) -> Unit,
 ) {
+    var sortOrder by rememberSaveable(routine.id) { mutableStateOf(HistorySortOrder.ASCENDING) }
+    val orderedOccurrences = remember(occurrences, sortOrder) {
+        sortOccurrences(occurrences, sortOrder)
+    }
+    val listState = rememberLazyListState()
+    val anchorIndex = remember(orderedOccurrences) {
+        resolveHistoryAnchorIndex(orderedOccurrences)
+    }
+
+    LaunchedEffect(orderedOccurrences, anchorIndex) {
+        if (orderedOccurrences.isNotEmpty()) {
+            listState.scrollToItem(anchorIndex)
+        }
+    }
+
     AlertLikeDialog(
-        title = routine.name,
-        body = {
-            if (occurrences.isEmpty()) {
+        title = stringResource(R.string.dialog_routine_history_title, routine.name),
+        titleAction = {
+            if (orderedOccurrences.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        sortOrder = if (sortOrder == HistorySortOrder.ASCENDING) {
+                            HistorySortOrder.DESCENDING
+                        } else {
+                            HistorySortOrder.ASCENDING
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SwapVert,
+                        contentDescription = stringResource(
+                            if (sortOrder == HistorySortOrder.ASCENDING) {
+                                R.string.action_sort_newest_first
+                            } else {
+                                R.string.action_sort_oldest_first
+                            },
+                        ),
+                    )
+                }
+            }
+        },
+        body = { modifier ->
+            if (orderedOccurrences.isEmpty()) {
                 EmptyCard(message = stringResource(R.string.empty_generated_occurrences))
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    occurrences.forEach { occurrence ->
+                LazyColumn(
+                    modifier = modifier,
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    itemsIndexed(orderedOccurrences, key = { _, occurrence -> occurrence.id }) { _, occurrence ->
                         OccurrenceCard(
                             occurrence = occurrence,
                             routineName = routine.name,
@@ -1335,7 +1877,8 @@ private fun RoutineHistoryDialog(
 @Composable
 private fun AlertLikeDialog(
     title: String,
-    body: @Composable () -> Unit,
+    titleAction: (@Composable () -> Unit)? = null,
+    body: @Composable (Modifier) -> Unit,
     onDismiss: () -> Unit,
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -1349,16 +1892,24 @@ private fun AlertLikeDialog(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    body()
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    titleAction?.invoke()
                 }
+                body(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(420.dp),
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -1398,12 +1949,33 @@ private fun statusChipColor(status: ItemStatus): Color = when (status) {
     ItemStatus.DELETED -> MaterialTheme.colorScheme.surfaceVariant
 }
 
+@Composable
+private fun itemStatusColor(status: ItemStatus): Color = statusChipColor(status)
+
+@Composable
+private fun subtaskChipColor(status: SubtaskStatus): Color = when (status) {
+    SubtaskStatus.PENDING -> MaterialTheme.colorScheme.surfaceContainerHigh
+    SubtaskStatus.DONE -> MaterialTheme.colorScheme.primaryContainer
+    SubtaskStatus.SKIPPED -> MaterialTheme.colorScheme.secondaryContainer
+    SubtaskStatus.MISSED -> MaterialTheme.colorScheme.errorContainer
+    SubtaskStatus.DISMISSED -> MaterialTheme.colorScheme.surfaceVariant
+}
+
 private fun SubtaskStatus.icon(): ImageVector = when (this) {
     SubtaskStatus.PENDING -> Icons.Rounded.HourglassTop
     SubtaskStatus.DONE -> Icons.Rounded.CheckCircle
     SubtaskStatus.SKIPPED -> Icons.Rounded.SkipNext
     SubtaskStatus.MISSED -> Icons.Rounded.WarningAmber
     SubtaskStatus.DISMISSED -> Icons.Rounded.Archive
+}
+
+@StringRes
+private fun SubtaskStatus.labelResId(): Int = when (this) {
+    SubtaskStatus.PENDING -> R.string.status_pending
+    SubtaskStatus.DONE -> R.string.status_done
+    SubtaskStatus.SKIPPED -> R.string.status_skipped
+    SubtaskStatus.MISSED -> R.string.status_missed
+    SubtaskStatus.DISMISSED -> R.string.status_dismissed
 }
 
 @StringRes
@@ -1425,6 +1997,10 @@ private fun recurrenceLabel(frequency: RecurrenceFrequency): String = when (freq
     RecurrenceFrequency.WEEKLY -> stringResource(R.string.frequency_weekly)
     RecurrenceFrequency.MONTHLY -> stringResource(R.string.frequency_monthly)
 }
+
+private val historyDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMMM yyyy")
+private val recentHistoryLabelFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM")
+private val heatmapMonthFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
 
 private data class OnboardingPage(
     @param:StringRes val titleResId: Int,

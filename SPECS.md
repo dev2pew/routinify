@@ -246,9 +246,19 @@ The Routines section must allow users to...
 - create routines;
 - edit routines;
 - pause routines;
+- act on the current occurrence directly from the routine card without mutating the routine definition itself;
 - inspect routine history;
 - view generated occurrences;
 - view version history where appropriate.
+
+Interaction requirements...
+
+- Routine cards should surface the current actionable occurrence using this priority:
+  + today’s pending or missed occurrence;
+  + otherwise the nearest upcoming pending occurrence;
+  + otherwise none.
+- Routine definition subtasks are templates and must not be directly toggled from the routine card.
+- Routine history should default to chronological ascending order, allow reversing the order in-place, and jump to today when the dialog opens when such an occurrence exists.
 
 ### Tasks
 
@@ -261,6 +271,15 @@ The Tasks section must allow users to...
 - complete tasks;
 - reopen tasks;
 - manage subtasks.
+
+Subtask interaction requirements...
+
+- Subtask controls should be compact and chip-based.
+- Tapping a subtask chip should open an action menu.
+- Pending subtasks should expose `done`, `skip`, and `dismiss`.
+- Non-pending subtasks should expose `mark pending`.
+- Long-pressing a non-pending subtask chip should reset it back to pending.
+- The same chip interaction model should be used consistently for tasks, routine current occurrences, and routine history occurrences.
 
 ### Statistics
 
@@ -279,6 +298,12 @@ Users must be able to...
 - view journal history for any record.
 
 Status correction must create a new journal entry instead of silently replacing history.
+
+Presentation requirements...
+
+- The statistics screen should not be text-only.
+- Include lightweight visual summaries such as charts, bars, heatmaps, or similar infographics derived from existing historical source data.
+- Keep the journal and version-history sections below the visual summary so the screen remains auditable.
 
 ## STATISTICS AND INSIGHTS
 
@@ -359,6 +384,8 @@ First launch flow...
 Rules...
 
 - Onboarding must be skippable.
+- Onboarding must support swipe navigation together with explicit back/next actions.
+- Onboarding layout must respect status bar and bottom navigation / gesture insets.
 - Help pages must remain accessible later from settings or another suitable location.
 - Use short practical explanations, not long documentation walls.
 
@@ -409,6 +436,8 @@ The app must support Do Not Disturb awareness.
 Requirements...
 
 - Redirect the user to system Do Not Disturb settings when configuration is needed.
+- Prefer the regular user-facing DND configuration screen over the app-access management screen.
+- If the preferred DND settings screen is unavailable on a device, fall back safely without sending the user to the wrong settings page.
 - Respect the app’s own quiet hours if implemented.
 - Suppress non-critical notifications during configured quiet periods.
 - Do not request unnecessary permissions.
@@ -597,7 +626,10 @@ Include...
    - complete Task;
    - complete Routine occurrence;
    - mark subtask done/skipped/missed/dismissed;
+   - reset subtask state back to pending;
    - edit Routine and verify historical records remain correct;
+   - routine-card direct occurrence interaction;
+   - routine history sort and today-anchor behavior;
    - view statistics;
    - backup app data;
    - restore app data.
