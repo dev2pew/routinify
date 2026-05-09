@@ -77,6 +77,16 @@ class RoutinifyRepositoryAndroidTest {
         assertTrue(File(appContext.filesDir, "routinify-backup.json").exists())
     }
 
+    @Test
+    fun restoreBackupFailsCleanlyWhenNoBackupExists() = runBlocking {
+        cleanupFiles()
+
+        val error = runCatching { repository.restoreBackup() }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+        assertEquals(appContext.getString(R.string.error_no_backup_exists), error?.message)
+    }
+
     private fun cleanupFiles() {
         listOf(
             "routinify-data.bin",

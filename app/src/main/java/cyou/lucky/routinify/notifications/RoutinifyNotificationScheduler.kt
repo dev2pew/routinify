@@ -38,7 +38,10 @@ object RoutinifyNotificationScheduler {
             context = context,
             stableId = task.id,
             title = task.name,
-            body = "Task is scheduled for ${RoutinifyEngine.formatDateTime(task.scheduledAtEpochMillis)}.",
+            body = context.getString(
+                R.string.notification_task_scheduled_body,
+                RoutinifyEngine.formatDateTime(task.scheduledAtEpochMillis),
+            ),
             scheduledAtEpochMillis = task.scheduledAtEpochMillis,
             policy = task.notificationPolicy,
         )
@@ -50,7 +53,10 @@ object RoutinifyNotificationScheduler {
             context = context,
             stableId = occurrence.id,
             title = routineName,
-            body = "Routine occurrence is scheduled for ${RoutinifyEngine.formatDateTime(occurrence.scheduledAtEpochMillis)}.",
+            body = context.getString(
+                R.string.notification_occurrence_scheduled_body,
+                RoutinifyEngine.formatDateTime(occurrence.scheduledAtEpochMillis),
+            ),
             scheduledAtEpochMillis = occurrence.scheduledAtEpochMillis,
             policy = policy,
         )

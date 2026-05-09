@@ -61,8 +61,8 @@ class RoutinifyRepository(
         val restored = when {
             backupFile.exists() -> json.decodeFromString<RoutinifyDatabase>(backupFile.readText())
             legacyBackupFile.exists() -> readLegacySnapshot(legacyBackupFile)
-            else -> throw IllegalArgumentException("No backup file exists yet.")
-        } ?: throw IllegalArgumentException("Backup file could not be read.")
+            else -> throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_no_backup_exists))
+        } ?: throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_backup_unreadable))
         val validated = RoutinifyEngine.restoreCompleted(restored)
         save(validated)
         return validated

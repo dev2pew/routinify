@@ -8,6 +8,7 @@
     <string name="nav_statistics">Statistics</string>
     <string name="nav_help">Help</string>
     <string name="nav_settings">Settings</string>
+    <string name="action_add">Add</string>
     <string name="action_generate">Generate</string>
     <string name="label_loading">Loading…</string>
     <string name="action_skip">Skip</string>
@@ -116,6 +117,7 @@
     <string name="battery_green_body">Battery optimization is disabled or unrestricted for this app.</string>
     <string name="label_routine">Routine</string>
     <string name="section_subtasks">Subtasks</string>
+    <string name="subtask_bullet">• %1$s</string>
     <string name="dialog_create_task_title">Create task</string>
     <string name="dialog_edit_task_title">Edit task</string>
     <string name="dialog_create_routine_title">Create routine</string>
@@ -168,4 +170,8 @@ hang clothes</string>
     <string name="message_backup_restored">Backup restored.</string>
     <string name="message_quiet_hours_enabled">Quiet hours enabled.</string>
     <string name="message_quiet_hours_disabled">Quiet hours disabled.</string>
+    <string name="notification_task_scheduled_body">Task is scheduled for %1$s.</string>
+    <string name="notification_occurrence_scheduled_body">Routine occurrence is scheduled for %1$s.</string>
+    <string name="error_no_backup_exists">No backup file exists yet.</string>
+    <string name="error_backup_unreadable">Backup file could not be read.</string>
 </resources>

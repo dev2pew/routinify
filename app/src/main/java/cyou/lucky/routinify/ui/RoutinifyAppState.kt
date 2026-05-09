@@ -3,8 +3,29 @@ package cyou.lucky.routinify.ui
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.RoutinifyDatabase
+import kotlinx.serialization.Serializable
+
+@Serializable
+data object DashboardRoute
+
+@Serializable
+data object TasksRoute
+
+@Serializable
+data object RoutinesRoute
+
+@Serializable
+data object StatisticsRoute
+
+@Serializable
+data object HelpRoute
+
+@Serializable
+data object SettingsRoute
 
 enum class AppDestination(
     @param:StringRes val labelResId: Int,
@@ -16,6 +37,29 @@ enum class AppDestination(
     STATS(R.string.nav_statistics, R.drawable.ic_favorite),
     HELP(R.string.nav_help, R.drawable.ic_account_box),
     SETTINGS(R.string.nav_settings, R.drawable.ic_home),
+    ;
+
+    val route: Any
+        get() = when (this) {
+            DASHBOARD -> DashboardRoute
+            TASKS -> TasksRoute
+            ROUTINES -> RoutinesRoute
+            STATS -> StatisticsRoute
+            HELP -> HelpRoute
+            SETTINGS -> SettingsRoute
+        }
+
+    companion object {
+        fun fromDestination(destination: NavDestination?): AppDestination = when {
+            destination?.hasRoute<DashboardRoute>() == true -> DASHBOARD
+            destination?.hasRoute<TasksRoute>() == true -> TASKS
+            destination?.hasRoute<RoutinesRoute>() == true -> ROUTINES
+            destination?.hasRoute<StatisticsRoute>() == true -> STATS
+            destination?.hasRoute<HelpRoute>() == true -> HELP
+            destination?.hasRoute<SettingsRoute>() == true -> SETTINGS
+            else -> DASHBOARD
+        }
+    }
 }
 
 sealed interface EditorTarget {
