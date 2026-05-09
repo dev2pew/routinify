@@ -1,63 +1,68 @@
 package cyou.lucky.routinify.data
 
 import android.content.Context
+import androidx.room.withTransaction
+import cyou.lucky.routinify.data.local.PersistedSnapshot
+import cyou.lucky.routinify.data.local.RoutinifyStoreDatabase
+import cyou.lucky.routinify.data.local.UserSettingsStore
+import cyou.lucky.routinify.data.local.toDomain
+import cyou.lucky.routinify.data.local.toPersistedSnapshot
+import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class RoutinifyRepository(
-    private val context: Context,
+    context: Context,
 ) {
-    private val dataFile: File = File(context.filesDir, DATA_FILE_NAME)
-    private val backupFile: File = File(context.filesDir, BACKUP_FILE_NAME)
+    private val appContext = context.applicationContext
+    private val storeDatabase = RoutinifyStoreDatabase.getInstance(appContext)
+    private val dao = storeDatabase.routinifyDao()
+    private val settingsStore = UserSettingsStore(appContext)
+    private val backupFile = File(appContext.filesDir, BACKUP_FILE_NAME)
+    private val legacyDataFile = File(appContext.filesDir, LEGACY_DATA_FILE_NAME)
+    private val legacyBackupFile = File(appContext.filesDir, LEGACY_BACKUP_FILE_NAME)
+    private val json = Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
+    private val importMutex = Mutex()
 
-    fun load(): RoutinifyDatabase {
-        if (!dataFile.exists()) return RoutinifyDatabase()
-        return runCatching {
-            ObjectInputStream(FileInputStream(dataFile)).use { stream ->
-                val database = stream.readObject() as RoutinifyDatabase
-                RoutinifyEngine.validateBackup(database)
-                database
-            }
-        }.getOrElse {
-            RoutinifyDatabase(
-                journalRecords = listOf(
-                    cyou.lucky.routinify.domain.JournalEntry(
-                        id = RoutinifyEngine.newId(),
-                        createdAtEpochMillis = RoutinifyEngine.now(),
-                        eventType = "storage recovery",
-                        message = "Local data file could not be read. A safe empty database was started.",
-                    ),
-                ),
-            )
-        }
+    suspend fun load(): RoutinifyDatabase {
+        ensureLegacyImported()
+        return buildCurrentDatabase()
     }
 
-    fun save(database: RoutinifyDatabase) {
-        dataFile.parentFile?.mkdirs()
-        ObjectOutputStream(FileOutputStream(dataFile)).use { stream ->
-            stream.writeObject(database)
+    suspend fun save(database: RoutinifyDatabase) {
+        val snapshot = database.toPersistedSnapshot()
+        storeDatabase.withTransaction {
+            dao.replaceAll(snapshot)
         }
+        settingsStore.write(database.userSettings)
     }
 
-    fun createBackup(database: RoutinifyDatabase): RoutinifyDatabase {
+    suspend fun createBackup(database: RoutinifyDatabase): RoutinifyDatabase {
         val updated = RoutinifyEngine.backupCreated(database)
         save(updated)
-        ObjectOutputStream(FileOutputStream(backupFile)).use { stream ->
-            stream.writeObject(updated)
-        }
+        backupFile.parentFile?.mkdirs()
+        backupFile.writeText(json.encodeToString(updated))
         return updated
     }
 
-    fun restoreBackup(): RoutinifyDatabase {
-        require(backupFile.exists()) { "No backup file exists yet." }
-        val restored = ObjectInputStream(FileInputStream(backupFile)).use { stream ->
-            stream.readObject() as RoutinifyDatabase
-        }
+    suspend fun restoreBackup(): RoutinifyDatabase {
+        val restored = when {
+            backupFile.exists() -> json.decodeFromString<RoutinifyDatabase>(backupFile.readText())
+            legacyBackupFile.exists() -> readLegacySnapshot(legacyBackupFile)
+            else -> throw IllegalArgumentException("No backup file exists yet.")
+        } ?: throw IllegalArgumentException("Backup file could not be read.")
         val validated = RoutinifyEngine.restoreCompleted(restored)
         save(validated)
         return validated
@@ -65,8 +70,54 @@ class RoutinifyRepository(
 
     fun backupPath(): String = backupFile.absolutePath
 
+    private suspend fun ensureLegacyImported() {
+        importMutex.withLock {
+            if (dao.totalRowCount() > 0) return
+            val importedFromData = if (legacyDataFile.exists()) readLegacySnapshot(legacyDataFile) else null
+            val importedFromBackup = if (legacyBackupFile.exists()) readLegacySnapshot(legacyBackupFile) else null
+            val imported = importedFromData ?: importedFromBackup ?: return
+            val sourceFileName = if (importedFromData != null) legacyDataFile.name else legacyBackupFile.name
+            val journaled = imported.copy(
+                revision = imported.revision + 1,
+                journalRecords = imported.journalRecords + JournalEntry(
+                    id = RoutinifyEngine.newId(),
+                    createdAtEpochMillis = RoutinifyEngine.now(),
+                    eventType = "legacy import",
+                    message = "Legacy binary data was imported from $sourceFileName into the Room/DataStore store.",
+                ),
+            )
+            save(journaled)
+        }
+    }
+
+    private suspend fun buildCurrentDatabase(): RoutinifyDatabase {
+        val snapshot = PersistedSnapshot(
+            storeState = dao.getStoreState(),
+            tasks = dao.getTasks(),
+            taskVersions = dao.getTaskVersions(),
+            routines = dao.getRoutines(),
+            routineVersions = dao.getRoutineVersions(),
+            occurrences = dao.getOccurrences(),
+            completionRecords = dao.getCompletionRecords(),
+            journalEntries = dao.getJournalEntries(),
+            pausePeriods = dao.getPausePeriods(),
+            backupMetadata = dao.getBackupMetadata(),
+        )
+        return snapshot.toDomain(settingsStore.read())
+    }
+
+    private fun readLegacySnapshot(file: File): RoutinifyDatabase? =
+        runCatching {
+            ObjectInputStream(FileInputStream(file)).use { stream ->
+                val database = stream.readObject() as RoutinifyDatabase
+                RoutinifyEngine.validateBackup(database)
+                database
+            }
+        }.getOrNull()
+
     companion object {
-        private const val DATA_FILE_NAME = "routinify-data.bin"
-        private const val BACKUP_FILE_NAME = "routinify-backup.bin"
+        private const val BACKUP_FILE_NAME = "routinify-backup.json"
+        private const val LEGACY_DATA_FILE_NAME = "routinify-data.bin"
+        private const val LEGACY_BACKUP_FILE_NAME = "routinify-backup.bin"
     }
 }
