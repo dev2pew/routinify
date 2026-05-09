@@ -9,6 +9,7 @@
     <string name="nav_help">Help</string>
     <string name="nav_settings">Settings</string>
     <string name="action_add">Add</string>
+    <string name="action_back">Back</string>
     <string name="action_generate">Generate</string>
     <string name="label_loading">Loading…</string>
     <string name="action_skip">Skip</string>
@@ -32,10 +33,19 @@
     <string name="action_done">Done</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_save">Save</string>
+    <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_accept">Accept</string>
     <string name="action_decline">Decline</string>
     <string name="action_do_not_show_again">Do not show again</string>
+    <string name="action_pick_date">Pick date</string>
+    <string name="action_pick_time">Pick time</string>
+    <string name="action_add_subtask">Add subtask</string>
+    <string name="action_history">History</string>
+    <string name="action_open_help">Open help</string>
+    <string name="action_export_backup">Export backup</string>
+    <string name="action_import_backup">Import backup</string>
+    <string name="action_save_internal_backup">Save internal backup</string>
     <string name="onboarding_plan_title">Plan tasks</string>
     <string name="onboarding_plan_body">Create one-time tasks with date, time, deadline, reminders, and nested subtasks.</string>
     <string name="onboarding_track_title">Track routines</string>
@@ -51,6 +61,8 @@
     <string name="empty_today_tasks">No tasks for today. Create one with the + button.</string>
     <string name="section_today_occurrences">Today’s routine occurrences</string>
     <string name="empty_today_occurrences">No generated routine occurrences for today.</string>
+    <string name="section_upcoming">Upcoming</string>
+    <string name="empty_upcoming">Nothing upcoming yet. New tasks scheduled later will appear here.</string>
     <string name="section_overdue">Overdue / missed</string>
     <string name="empty_overdue">No overdue items.</string>
     <string name="quick_actions_title">Fast planning</string>
@@ -65,6 +77,7 @@
     <string name="section_generated_occurrences">Generated occurrences</string>
     <string name="empty_generated_occurrences">No occurrences generated. Tap Generate or create a routine.</string>
     <string name="routine_header">%1$s · v%2$d · starts %3$s</string>
+    <string name="routine_history_count">%1$d occurrence(s) recorded</string>
     <string name="occurrence_version">version: %1$s</string>
     <string name="frequency_daily">daily</string>
     <string name="frequency_weekly">weekly</string>
@@ -102,8 +115,12 @@
     <string name="help_backup_body">Backups include tasks, versions, routines, occurrences, completion records, journal, settings, policies, and pause periods. Cache is excluded.</string>
     <string name="settings_dnd_title">Do Not Disturb</string>
     <string name="settings_dnd_body">Open system DND settings when configuration is needed. App quiet hours can suppress non-critical reminders.</string>
+    <string name="settings_help_title">Help and onboarding</string>
+    <string name="settings_help_body">Review the app guide from Settings instead of leaving the main navigation. Use this area for first-time orientation and safe recovery actions.</string>
+    <string name="settings_theme_title">Theme and appearance</string>
+    <string name="settings_dynamic_color">Use Material You dynamic color</string>
     <string name="settings_backup_title">Backup and restore</string>
-    <string name="settings_backup_body">Backups include app data except cache and temporary files. Restore validates cross-references before saving.</string>
+    <string name="settings_backup_body">Export a JSON backup to phone storage or import one back later. Internal backup creation is still available for quick recovery.</string>
     <string name="settings_storage_title">Storage</string>
     <string name="settings_storage_tasks">Tasks: %1$d</string>
     <string name="settings_storage_task_versions">Task versions: %1$d</string>
@@ -122,14 +139,17 @@
     <string name="dialog_edit_task_title">Edit task</string>
     <string name="dialog_create_routine_title">Create routine</string>
     <string name="dialog_edit_routine_title">Edit routine</string>
+    <string name="dialog_add_subtask_title">Add subtask</string>
     <string name="label_name_required">Name *</string>
     <string name="label_description">Description</string>
-    <string name="label_schedule_required">Date and time: yyyy-MM-dd HH:mm *</string>
-    <string name="label_frequency">Frequency: daily, weekly, monthly</string>
+    <string name="label_schedule_required">Scheduled date and time *</string>
+    <string name="label_frequency">Frequency</string>
     <string name="label_subtasks_required">Subtasks *</string>
     <string name="label_subtasks_optional">Subtasks</string>
-    <string name="label_deadline">Deadline minutes after schedule. Empty = disabled</string>
+    <string name="label_subtask_name">Subtask name</string>
+    <string name="label_deadline">Deadline after schedule (minutes)</string>
     <string name="editor_version_note">Every edit creates a new immutable version. Completion history keeps references to the old version.</string>
+    <string name="editor_subtasks_hint">Use + to add a subtask. Tap a chip to remove it.</string>
     <string name="editor_default_task_deadline">120</string>
     <string name="editor_default_routine_subtasks">load clothes
 enable washing machine
@@ -168,10 +188,22 @@ hang clothes</string>
     <string name="message_routine_resumed">Routine resumed.</string>
     <string name="message_backup_created">Backup created: %1$s</string>
     <string name="message_backup_restored">Backup restored.</string>
+    <string name="message_backup_exported">Backup exported to phone storage.</string>
+    <string name="message_backup_imported">Backup imported from phone storage.</string>
     <string name="message_quiet_hours_enabled">Quiet hours enabled.</string>
     <string name="message_quiet_hours_disabled">Quiet hours disabled.</string>
+    <string name="message_theme_updated">Theme updated.</string>
     <string name="notification_task_scheduled_body">Task is scheduled for %1$s.</string>
     <string name="notification_occurrence_scheduled_body">Routine occurrence is scheduled for %1$s.</string>
     <string name="error_no_backup_exists">No backup file exists yet.</string>
     <string name="error_backup_unreadable">Backup file could not be read.</string>
+    <string name="error_backup_export_failed">The backup file could not be exported.</string>
+    <string name="error_backup_import_failed">The selected backup file could not be imported.</string>
+    <string name="deadline_disabled">No deadline</string>
+    <string name="deadline_30m">30 min</string>
+    <string name="deadline_2h">2 hours</string>
+    <string name="deadline_1d">1 day</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

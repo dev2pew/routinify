@@ -2,14 +2,20 @@ package cyou.lucky.routinify.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -26,13 +32,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -43,10 +49,11 @@ import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.ThemeMode
+import cyou.lucky.routinify.ui.theme.RoutinifyTheme
 
 private sealed interface ConfirmationAction {
     data class ArchiveTask(val taskId: String) : ConfirmationAction
-    data object RestoreBackup : ConfirmationAction
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,36 +75,47 @@ fun RoutinifyAppRoute(
     }
 
     when (val state = uiState) {
-        RoutinifyUiState.Loading -> LoadingScreen(modifier = modifier)
-        is RoutinifyUiState.Content -> RoutinifyAppContent(
-            database = state.database,
-            batteryCard = batteryOptimizationCard(context),
-            snackbarHostState = snackbarHostState,
-            onCompleteOnboarding = viewModel::completeOnboarding,
-            onSuppressBatteryPrompt = viewModel::suppressBatteryPrompt,
-            onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
-            onRequestIgnoreBatteryOptimization = { requestIgnoreBatteryOptimization(context) },
-            onOpenDndSettings = { openDndSettings(context) },
-            onGenerateNextMonthOccurrences = viewModel::generateNextMonthOccurrences,
-            onCompleteTask = viewModel::completeTask,
-            onCompleteOccurrence = viewModel::completeOccurrence,
-            onReopenTask = viewModel::reopenTask,
-            onArchiveTask = viewModel::deleteTask,
-            onMarkTaskSubtask = viewModel::markTaskSubtask,
-            onEditTaskRequest = viewModel::editTask,
-            onCreateTaskRequest = viewModel::createTask,
-            onEditRoutineRequest = viewModel::editRoutine,
-            onCreateRoutineRequest = viewModel::createRoutine,
-            onMarkOccurrenceSubtask = viewModel::markOccurrenceSubtask,
-            onPauseRoutine = viewModel::pauseRoutineForWeek,
-            onResumeRoutine = viewModel::resumeRoutine,
-            onQuietHoursToggle = {
-                viewModel.updateQuietHours(!state.database.userSettings.quietHoursEnabled)
-            },
-            onCreateBackup = viewModel::createBackup,
-            onRestoreBackup = viewModel::restoreBackup,
-            modifier = modifier,
-        )
+        RoutinifyUiState.Loading -> RoutinifyTheme {
+            LoadingScreen(modifier = modifier)
+        }
+
+        is RoutinifyUiState.Content -> RoutinifyTheme(
+            themeMode = state.database.userSettings.themeMode,
+            dynamicColor = state.database.userSettings.dynamicColor,
+        ) {
+            RoutinifyAppContent(
+                database = state.database,
+                batteryCard = batteryOptimizationCard(context),
+                snackbarHostState = snackbarHostState,
+                onCompleteOnboarding = viewModel::completeOnboarding,
+                onSuppressBatteryPrompt = viewModel::suppressBatteryPrompt,
+                onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
+                onRequestIgnoreBatteryOptimization = { requestIgnoreBatteryOptimization(context) },
+                onOpenDndSettings = { openDndSettings(context) },
+                onGenerateNextMonthOccurrences = viewModel::generateNextMonthOccurrences,
+                onCompleteTask = viewModel::completeTask,
+                onCompleteOccurrence = viewModel::completeOccurrence,
+                onReopenTask = viewModel::reopenTask,
+                onArchiveTask = viewModel::deleteTask,
+                onMarkTaskSubtask = viewModel::markTaskSubtask,
+                onEditTaskRequest = viewModel::editTask,
+                onCreateTaskRequest = viewModel::createTask,
+                onEditRoutineRequest = viewModel::editRoutine,
+                onCreateRoutineRequest = viewModel::createRoutine,
+                onMarkOccurrenceSubtask = viewModel::markOccurrenceSubtask,
+                onPauseRoutine = viewModel::pauseRoutineForWeek,
+                onResumeRoutine = viewModel::resumeRoutine,
+                onQuietHoursToggle = {
+                    viewModel.updateQuietHours(!state.database.userSettings.quietHoursEnabled)
+                },
+                onThemeModeChange = viewModel::updateThemeMode,
+                onDynamicColorChange = viewModel::updateDynamicColor,
+                onCreateBackup = viewModel::createBackup,
+                onExportBackup = viewModel::exportBackup,
+                onImportBackup = viewModel::importBackup,
+                modifier = modifier,
+            )
+        }
     }
 }
 
@@ -126,8 +144,11 @@ fun RoutinifyAppContent(
     onPauseRoutine: (String) -> Unit,
     onResumeRoutine: (String) -> Unit,
     onQuietHoursToggle: () -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
     onCreateBackup: () -> Unit,
-    onRestoreBackup: () -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
@@ -136,6 +157,21 @@ fun RoutinifyAppContent(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = AppDestination.fromDestination(navBackStackEntry?.destination)
+    val helpRouteVisible = navBackStackEntry?.destination?.hasRoute<HelpRoute>() == true
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            onExportBackup(uri)
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            onImportBackup(uri)
+        }
+    }
 
     LaunchedEffect(
         database.userSettings.batteryPromptSuppressed,
@@ -143,8 +179,8 @@ fun RoutinifyAppContent(
         batteryCard,
     ) {
         showBatteryDialog = database.userSettings.onboardingCompleted &&
-                !database.userSettings.batteryPromptSuppressed &&
-                batteryCard != BatteryOptimizationCard.GREEN
+            !database.userSettings.batteryPromptSuppressed &&
+            batteryCard != BatteryOptimizationCard.GREEN
     }
 
     if (!database.userSettings.onboardingCompleted) {
@@ -156,15 +192,16 @@ fun RoutinifyAppContent(
         NavigationSuiteScaffold(
             navigationSuiteItems = {
                 AppDestination.entries.forEach { destination ->
+                    val selected = currentDestination == destination && !helpRouteVisible
                     item(
                         icon = {
                             Icon(
-                                painter = painterResource(destination.iconResId),
+                                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
                                 contentDescription = stringResource(destination.labelResId),
                             )
                         },
                         label = { Text(stringResource(destination.labelResId)) },
-                        selected = currentDestination == destination,
+                        selected = selected,
                         onClick = { navController.navigateToTopLevel(destination) },
                     )
                 }
@@ -175,9 +212,29 @@ fun RoutinifyAppContent(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     TopAppBar(
-                        title = { Text(stringResource(currentDestination.labelResId)) },
+                        title = {
+                            Text(
+                                stringResource(
+                                    if (helpRouteVisible) {
+                                        R.string.nav_help
+                                    } else {
+                                        currentDestination.labelResId
+                                    },
+                                ),
+                            )
+                        },
+                        navigationIcon = {
+                            if (helpRouteVisible) {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = stringResource(R.string.action_back),
+                                    )
+                                }
+                            }
+                        },
                         actions = {
-                            if (currentDestination == AppDestination.ROUTINES) {
+                            if (!helpRouteVisible && currentDestination == AppDestination.ROUTINES) {
                                 TextButton(onClick = onGenerateNextMonthOccurrences) {
                                     Text(stringResource(R.string.action_generate))
                                 }
@@ -186,7 +243,7 @@ fun RoutinifyAppContent(
                     )
                 },
                 floatingActionButton = {
-                    val fabAction = currentDestination.fabAction()
+                    val fabAction = if (helpRouteVisible) null else currentDestination.fabAction()
                     if (fabAction != null) {
                         val fabDescription = stringResource(fabAction.contentDescriptionResId)
                         FloatingActionButton(
@@ -197,10 +254,8 @@ fun RoutinifyAppContent(
                                 editorTarget = when (currentDestination) {
                                     AppDestination.DASHBOARD,
                                     AppDestination.TASKS -> EditorTarget.NewTask
-
                                     AppDestination.ROUTINES -> EditorTarget.NewRoutine
                                     AppDestination.STATS,
-                                    AppDestination.HELP,
                                     AppDestination.SETTINGS -> null
                                 }
                             },
@@ -225,6 +280,7 @@ fun RoutinifyAppContent(
                                 onCreateTask = { editorTarget = EditorTarget.NewTask },
                                 onCreateRoutine = { editorTarget = EditorTarget.NewRoutine },
                                 onCompleteTask = onCompleteTask,
+                                onReopenTask = onReopenTask,
                                 onCompleteOccurrence = onCompleteOccurrence,
                             )
                         }
@@ -234,9 +290,7 @@ fun RoutinifyAppContent(
                                 onEdit = { editorTarget = EditorTarget.EditTask(it.id) },
                                 onComplete = onCompleteTask,
                                 onReopen = onReopenTask,
-                                onDelete = {
-                                    confirmationAction = ConfirmationAction.ArchiveTask(it)
-                                },
+                                onDelete = { confirmationAction = ConfirmationAction.ArchiveTask(it) },
                                 onSubtask = onMarkTaskSubtask,
                             )
                         }
@@ -253,21 +307,27 @@ fun RoutinifyAppContent(
                         composable<StatisticsRoute> {
                             StatisticsScreen(database = database)
                         }
-                        composable<HelpRoute> {
-                            HelpScreen()
-                        }
                         composable<SettingsRoute> {
                             SettingsScreen(
                                 database = database,
                                 batteryCard = batteryCard,
+                                onOpenHelp = { navController.navigate(HelpRoute) },
                                 onOpenBatterySettings = onOpenBatterySettings,
                                 onOpenDndSettings = onOpenDndSettings,
                                 onQuietHoursToggle = onQuietHoursToggle,
+                                onThemeModeChange = onThemeModeChange,
+                                onDynamicColorChange = onDynamicColorChange,
                                 onCreateBackup = onCreateBackup,
-                                onRestoreBackup = {
-                                    confirmationAction = ConfirmationAction.RestoreBackup
+                                onExportBackup = {
+                                    createBackupLauncher.launch("routinify-backup-${System.currentTimeMillis()}.json")
+                                },
+                                onImportBackup = {
+                                    importBackupLauncher.launch(arrayOf("application/json"))
                                 },
                             )
+                        }
+                        composable<HelpRoute> {
+                            HelpScreen()
                         }
                     }
                 }
@@ -298,18 +358,6 @@ fun RoutinifyAppContent(
             onConfirm = {
                 confirmationAction = null
                 onArchiveTask(action.taskId)
-            },
-            onDismiss = { confirmationAction = null },
-        )
-
-        ConfirmationAction.RestoreBackup -> ConfirmActionDialog(
-            title = stringResource(R.string.dialog_confirm_restore_title),
-            body = stringResource(R.string.dialog_confirm_restore_body),
-            confirmLabel = stringResource(R.string.action_restore_latest),
-            dismissLabel = stringResource(R.string.action_cancel),
-            onConfirm = {
-                confirmationAction = null
-                onRestoreBackup()
             },
             onDismiss = { confirmationAction = null },
         )
@@ -347,10 +395,8 @@ private data class FabAction(
 private fun AppDestination.fabAction(): FabAction? = when (this) {
     AppDestination.DASHBOARD,
     AppDestination.TASKS -> FabAction(R.string.action_new_task)
-
     AppDestination.ROUTINES -> FabAction(R.string.action_new_routine)
     AppDestination.STATS,
-    AppDestination.HELP,
     AppDestination.SETTINGS -> null
 }
 

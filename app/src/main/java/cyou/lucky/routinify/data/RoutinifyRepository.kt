@@ -1,6 +1,7 @@
 package cyou.lucky.routinify.data
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.withTransaction
 import cyou.lucky.routinify.data.local.PersistedSnapshot
 import cyou.lucky.routinify.data.local.RoutinifyStoreDatabase
@@ -55,6 +56,17 @@ class RoutinifyRepository(
         return updated
     }
 
+    suspend fun exportBackup(database: RoutinifyDatabase, destination: Uri): RoutinifyDatabase {
+        val updated = createBackup(database)
+        appContext.contentResolver.openOutputStream(destination)?.bufferedWriter().use { writer ->
+            requireNotNull(writer) {
+                appContext.getString(cyou.lucky.routinify.R.string.error_backup_export_failed)
+            }
+            writer.write(json.encodeToString(updated))
+        }
+        return updated
+    }
+
     suspend fun restoreBackup(): RoutinifyDatabase {
         val restored = when {
             backupFile.exists() -> json.decodeFromString<RoutinifyDatabase>(backupFile.readText())
@@ -62,6 +74,19 @@ class RoutinifyRepository(
             else -> throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_no_backup_exists))
         }
             ?: throw IllegalArgumentException(appContext.getString(cyou.lucky.routinify.R.string.error_backup_unreadable))
+        val validated = RoutinifyEngine.restoreCompleted(restored)
+        save(validated)
+        return validated
+    }
+
+    suspend fun importBackup(source: Uri): RoutinifyDatabase {
+        val restored = appContext.contentResolver.openInputStream(source)?.bufferedReader().use { reader ->
+            requireNotNull(reader) {
+                appContext.getString(cyou.lucky.routinify.R.string.error_backup_import_failed)
+            }
+            json.decodeFromString<RoutinifyDatabase>(reader.readText())
+        }
+        RoutinifyEngine.validateBackup(restored)
         val validated = RoutinifyEngine.restoreCompleted(restored)
         save(validated)
         return validated

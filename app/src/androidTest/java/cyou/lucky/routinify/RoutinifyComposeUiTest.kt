@@ -5,8 +5,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,10 +20,12 @@ import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.UserSettings
+import cyou.lucky.routinify.ui.DashboardScreen
 import cyou.lucky.routinify.ui.OnboardingScreen
 import cyou.lucky.routinify.ui.RoutinifyAppContent
 import cyou.lucky.routinify.ui.TasksScreen
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +47,14 @@ class RoutinifyComposeUiTest {
             }
         }
 
+        composeRule.onNodeWithText(resources.getString(R.string.onboarding_plan_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_back))
+            .assertIsNotEnabled()
+        composeRule.onNodeWithText(resources.getString(R.string.action_next)).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.onboarding_track_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_back)).performClick()
         composeRule.onNodeWithText(resources.getString(R.string.onboarding_plan_title))
             .assertIsDisplayed()
         repeat(4) {
@@ -89,6 +101,42 @@ class RoutinifyComposeUiTest {
     }
 
     @Test
+    fun dashboardDoneTaskShowsWorkingReopenAction() {
+        var reopenedTaskId: String? = null
+        val created = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Done laundry",
+            description = "Already completed",
+            scheduledAtEpochMillis = System.currentTimeMillis(),
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val completedDatabase = RoutinifyEngine.completeTask(created, created.tasks.single().id)
+        val completedTask = completedDatabase.tasks.single()
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                DashboardScreen(
+                    database = RoutinifyDatabase(tasks = listOf(completedTask)),
+                    onCreateTask = {},
+                    onCreateRoutine = {},
+                    onCompleteTask = {},
+                    onReopenTask = { reopenedTaskId = it },
+                    onCompleteOccurrence = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_reopen))
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(completedTask.id, reopenedTaskId)
+        }
+    }
+
+    @Test
     fun appShellNavigatesBetweenCoreSections() {
         val resources = composeRule.activity.resources
         val database = seededDatabase()
@@ -118,8 +166,11 @@ class RoutinifyComposeUiTest {
                     onPauseRoutine = {},
                     onResumeRoutine = {},
                     onQuietHoursToggle = {},
+                    onThemeModeChange = {},
+                    onDynamicColorChange = {},
                     onCreateBackup = {},
-                    onRestoreBackup = {},
+                    onExportBackup = {},
+                    onImportBackup = {},
                 )
             }
         }
@@ -135,11 +186,22 @@ class RoutinifyComposeUiTest {
         composeRule.onNodeWithText("Morning run").assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.action_generate))
             .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_history))
+            .assertIsDisplayed()
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_settings)).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.settings_theme_title))
+            .assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.settings_backup_title))
             .assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_restore_latest))
+        composeRule.onNodeWithText(resources.getString(R.string.action_export_backup))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_open_help)).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.help_tasks_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_back))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.settings_help_title))
             .assertIsDisplayed()
         composeRule.onAllNodesWithText(resources.getString(R.string.action_add))
             .assertCountEquals(0)

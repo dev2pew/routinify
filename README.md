@@ -5,7 +5,7 @@ Routinify is a Kotlin Android app for one-time tasks, recurring routines, histor
 ## Stack
 
 - Kotlin 2.3.21
-- Android Gradle Plugin 9.2.0
+- Android Gradle Plugin 9.1.1
 - Jetpack Compose with Material 3 and `NavigationSuiteScaffold`
 - Room for structured local records
 - Preferences DataStore for user settings
@@ -19,12 +19,26 @@ Routinify is a Kotlin Android app for one-time tasks, recurring routines, histor
 - `RoutinifyEngine` contains the core domain rules and history logic.
 - `RoutinifyRepository` persists aggregate state into Room + DataStore and imports legacy binary files once if needed.
 
+## UX Highlights
+
+- First-launch onboarding now supports both swipe navigation and explicit back/next actions.
+- Task and routine editors use Material 3 date and time pickers instead of raw text-only scheduling.
+- Relative timestamps are shown alongside formatted absolute date/time values.
+- Settings owns theme controls, help access, dynamic color, and backup/export actions.
+- Routine history is opened from each routine card, and compact subtask chips keep dense content readable.
+
 ## Storage And Backup
 
 - Structured app data is stored in Room tables under `routinify.db`.
 - User settings are stored in Preferences DataStore.
-- New backups are written as `routinify-backup.json` in the app files directory.
+- Internal backups are still written as `routinify-backup.json` in the app files directory.
+- Users can also export a JSON backup to a storage location they choose and later import it back into the app.
 - Existing legacy files `routinify-data.bin` and `routinify-backup.bin` are imported automatically when the structured store is still empty.
+
+## Build Hygiene
+
+- Release builds enable `minifyEnabled` and `shrinkResources` to reduce packaged app size.
+- Repo-local `.gradle-user/` and `.android-user/` directories are ignored and can be used for isolated Windows builds.
 
 ## Build And Test
 
@@ -32,6 +46,7 @@ Use a repo-local Gradle cache on Windows to avoid polluting the global cache:
 
 ```powershell
 $env:GRADLE_USER_HOME=(Join-Path (Get-Location) '.gradle-user')
+$env:ANDROID_USER_HOME=(Join-Path (Get-Location) '.android-user')
 ```
 
 Main verification commands:

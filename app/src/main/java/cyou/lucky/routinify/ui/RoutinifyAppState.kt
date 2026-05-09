@@ -1,8 +1,19 @@
 package cyou.lucky.routinify.ui
 
 import android.content.Context
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import cyou.lucky.routinify.R
@@ -29,14 +40,14 @@ data object SettingsRoute
 
 enum class AppDestination(
     @param:StringRes val labelResId: Int,
-    @param:DrawableRes val iconResId: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
 ) {
-    DASHBOARD(R.string.nav_dashboard, R.drawable.ic_home),
-    TASKS(R.string.nav_tasks, R.drawable.ic_favorite),
-    ROUTINES(R.string.nav_routines, R.drawable.ic_account_box),
-    STATS(R.string.nav_statistics, R.drawable.ic_favorite),
-    HELP(R.string.nav_help, R.drawable.ic_account_box),
-    SETTINGS(R.string.nav_settings, R.drawable.ic_home),
+    DASHBOARD(R.string.nav_dashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+    TASKS(R.string.nav_tasks, Icons.Rounded.Checklist, Icons.Outlined.Checklist),
+    ROUTINES(R.string.nav_routines, Icons.Rounded.Autorenew, Icons.Outlined.Autorenew),
+    STATS(R.string.nav_statistics, Icons.Rounded.Insights, Icons.Outlined.Insights),
+    SETTINGS(R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings),
     ;
 
     val route: Any
@@ -45,7 +56,6 @@ enum class AppDestination(
             TASKS -> TasksRoute
             ROUTINES -> RoutinesRoute
             STATS -> StatisticsRoute
-            HELP -> HelpRoute
             SETTINGS -> SettingsRoute
         }
 
@@ -55,8 +65,8 @@ enum class AppDestination(
             destination?.hasRoute<TasksRoute>() == true -> TASKS
             destination?.hasRoute<RoutinesRoute>() == true -> ROUTINES
             destination?.hasRoute<StatisticsRoute>() == true -> STATS
-            destination?.hasRoute<HelpRoute>() == true -> HELP
             destination?.hasRoute<SettingsRoute>() == true -> SETTINGS
+            destination?.hasRoute<HelpRoute>() == true -> SETTINGS
             else -> DASHBOARD
         }
     }

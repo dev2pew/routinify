@@ -1,6 +1,7 @@
 package cyou.lucky.routinify.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,7 @@ import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.TaskDefinition
+import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.notifications.RoutinifyNotificationScheduler
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +74,7 @@ class RoutinifyAppViewModel(
         deadlineMinutesText: String,
     ) {
         mutate(UiMessage.Resource(R.string.message_task_created)) { database ->
-            val scheduledAt = RoutinifyEngine.parseDateTime(scheduleText)
+            val scheduledAt = parseEditorDateTime(scheduleText)
             val updated = RoutinifyEngine.createTask(
                 database = database,
                 name = name,
@@ -101,7 +103,7 @@ class RoutinifyAppViewModel(
                 taskId = taskId,
                 name = name,
                 description = description,
-                scheduledAtEpochMillis = RoutinifyEngine.parseDateTime(scheduleText),
+                scheduledAtEpochMillis = parseEditorDateTime(scheduleText),
                 subtasks = RoutinifyEngine.buildSubtasks(splitLines(subtaskText)),
                 deadlinePolicy = deadlineFromText(deadlineMinutesText),
                 notificationPolicy = notificationPolicy(database),
@@ -126,7 +128,7 @@ class RoutinifyAppViewModel(
                 name = name,
                 description = description,
                 recurrenceRule = recurrenceFromText(frequencyText),
-                startAtEpochMillis = RoutinifyEngine.parseDateTime(scheduleText),
+                startAtEpochMillis = parseEditorDateTime(scheduleText),
                 subtasks = RoutinifyEngine.buildSubtasks(splitLines(subtaskText)),
                 deadlinePolicy = deadlineFromText(deadlineMinutesText),
                 notificationPolicy = notificationPolicy(database),
@@ -167,7 +169,7 @@ class RoutinifyAppViewModel(
                 name = name,
                 description = description,
                 recurrenceRule = recurrenceFromText(frequencyText),
-                startAtEpochMillis = RoutinifyEngine.parseDateTime(scheduleText),
+                startAtEpochMillis = parseEditorDateTime(scheduleText),
                 subtasks = RoutinifyEngine.buildSubtasks(splitLines(subtaskText)),
                 deadlinePolicy = deadlineFromText(deadlineMinutesText),
                 notificationPolicy = notificationPolicy(database),
@@ -264,6 +266,18 @@ class RoutinifyAppViewModel(
         }
     }
 
+    fun exportBackup(destination: Uri) {
+        viewModelScope.launch(ioDispatcher) {
+            runCatching {
+                val current = currentDatabase()
+                repository.exportBackup(current, destination)
+            }.onSuccess { updated ->
+                _uiState.value = RoutinifyUiState.Content(updated)
+                _messages.emit(UiMessage.Resource(R.string.message_backup_exported))
+            }.onFailure { emitFailure(it) }
+        }
+    }
+
     fun restoreBackup() {
         viewModelScope.launch(ioDispatcher) {
             runCatching { repository.restoreBackup() }
@@ -271,6 +285,18 @@ class RoutinifyAppViewModel(
                     _uiState.value = RoutinifyUiState.Content(restored)
                     notificationScheduler.rescheduleAll(restored)
                     _messages.emit(UiMessage.Resource(R.string.message_backup_restored))
+                }
+                .onFailure { emitFailure(it) }
+        }
+    }
+
+    fun importBackup(source: Uri) {
+        viewModelScope.launch(ioDispatcher) {
+            runCatching { repository.importBackup(source) }
+                .onSuccess { restored ->
+                    _uiState.value = RoutinifyUiState.Content(restored)
+                    notificationScheduler.rescheduleAll(restored)
+                    _messages.emit(UiMessage.Resource(R.string.message_backup_imported))
                 }
                 .onFailure { emitFailure(it) }
         }
@@ -287,6 +313,24 @@ class RoutinifyAppViewModel(
             database.copy(
                 revision = database.revision + 1,
                 userSettings = database.userSettings.copy(quietHoursEnabled = enabled),
+            )
+        }
+    }
+
+    fun updateThemeMode(themeMode: ThemeMode) {
+        mutate(UiMessage.Resource(R.string.message_theme_updated)) { database ->
+            database.copy(
+                revision = database.revision + 1,
+                userSettings = database.userSettings.copy(themeMode = themeMode),
+            )
+        }
+    }
+
+    fun updateDynamicColor(enabled: Boolean) {
+        mutate(UiMessage.Resource(R.string.message_theme_updated)) { database ->
+            database.copy(
+                revision = database.revision + 1,
+                userSettings = database.userSettings.copy(dynamicColor = enabled),
             )
         }
     }
