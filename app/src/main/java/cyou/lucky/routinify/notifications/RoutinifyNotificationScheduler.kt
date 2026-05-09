@@ -21,6 +21,10 @@ import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 object RoutinifyNotificationScheduler {
     private const val CHANNEL_ID = "routinify_reminders"
@@ -53,7 +57,7 @@ object RoutinifyNotificationScheduler {
     }
 
     fun rescheduleAll(context: Context) {
-        val database = RoutinifyRepository(context).load()
+        val database = runBlocking { RoutinifyRepository(context).load() }
         database.tasks.forEach { scheduleTask(context, it) }
         database.occurrences.forEach { occurrence ->
             val routine = database.routines.firstOrNull { it.id == occurrence.routineId } ?: return@forEach
@@ -145,7 +149,11 @@ object RoutinifyNotificationScheduler {
     class BootReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-                rescheduleAll(context)
+                val pendingResult = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    runCatching { rescheduleAll(context) }
+                    pendingResult.finish()
+                }
             }
         }
     }
