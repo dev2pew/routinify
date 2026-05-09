@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">routinify</string>
+    <string name="app_name">Routinify</string>
+    <string name="notification_channel_reminders">Routinify reminders</string>
+    <string name="notification_channel_reminders_desc">Local task and routine occurrence reminders.</string>
 </resources>
