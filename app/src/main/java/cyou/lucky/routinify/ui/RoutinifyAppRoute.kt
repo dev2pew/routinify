@@ -38,6 +38,11 @@ import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.RoutinifyEngine
 
+private sealed interface ConfirmationAction {
+    data class ArchiveTask(val taskId: String) : ConfirmationAction
+    data object RestoreBackup : ConfirmationAction
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutinifyAppRoute(
@@ -51,6 +56,7 @@ fun RoutinifyAppRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.DASHBOARD) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
+    var confirmationAction by remember { mutableStateOf<ConfirmationAction?>(null) }
     var showBatteryDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
@@ -163,7 +169,7 @@ fun RoutinifyAppRoute(
                                     onEdit = { editorTarget = EditorTarget.EditTask(it.id) },
                                     onComplete = viewModel::completeTask,
                                     onReopen = viewModel::reopenTask,
-                                    onDelete = viewModel::deleteTask,
+                                    onDelete = { confirmationAction = ConfirmationAction.ArchiveTask(it) },
                                     onSubtask = viewModel::markTaskSubtask,
                                 )
                                 AppDestination.ROUTINES -> RoutinesScreen(
@@ -185,7 +191,7 @@ fun RoutinifyAppRoute(
                                         viewModel.updateQuietHours(!database.userSettings.quietHoursEnabled)
                                     },
                                     onCreateBackup = viewModel::createBackup,
-                                    onRestoreBackup = viewModel::restoreBackup,
+                                    onRestoreBackup = { confirmationAction = ConfirmationAction.RestoreBackup },
                                 )
                             }
                         }
@@ -205,6 +211,32 @@ fun RoutinifyAppRoute(
                         viewModel.suppressBatteryPrompt()
                     },
                 )
+            }
+
+            when (val action = confirmationAction) {
+                is ConfirmationAction.ArchiveTask -> ConfirmActionDialog(
+                    title = stringResource(R.string.dialog_confirm_archive_title),
+                    body = stringResource(R.string.dialog_confirm_archive_body),
+                    confirmLabel = stringResource(R.string.action_archive),
+                    dismissLabel = stringResource(R.string.action_cancel),
+                    onConfirm = {
+                        confirmationAction = null
+                        viewModel.deleteTask(action.taskId)
+                    },
+                    onDismiss = { confirmationAction = null },
+                )
+                ConfirmationAction.RestoreBackup -> ConfirmActionDialog(
+                    title = stringResource(R.string.dialog_confirm_restore_title),
+                    body = stringResource(R.string.dialog_confirm_restore_body),
+                    confirmLabel = stringResource(R.string.action_restore_latest),
+                    dismissLabel = stringResource(R.string.action_cancel),
+                    onConfirm = {
+                        confirmationAction = null
+                        viewModel.restoreBackup()
+                    },
+                    onDismiss = { confirmationAction = null },
+                )
+                null -> Unit
             }
 
             EditorDialogHost(
