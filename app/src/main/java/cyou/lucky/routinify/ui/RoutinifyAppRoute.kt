@@ -2,7 +2,6 @@ package cyou.lucky.routinify.ui
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -37,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import androidx.core.net.toUri
 
 private sealed interface ConfirmationAction {
     data class ArchiveTask(val taskId: String) : ConfirmationAction
@@ -266,29 +266,21 @@ fun RoutinifyAppRoute(
 
 private fun batteryOptimizationCard(context: Context): BatteryOptimizationCard {
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val ignoring = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        powerManager.isIgnoringBatteryOptimizations(context.packageName)
-    } else {
-        true
-    }
+    val ignoring = powerManager.isIgnoringBatteryOptimizations(context.packageName)
     return RoutinifyEngine.mapBatteryOptimization(ignoring, powerManager.isPowerSaveMode)
 }
 
 private fun requestIgnoreBatteryOptimization(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
     val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-        data = Uri.parse("package:${context.packageName}")
+        data = "package:${context.packageName}".toUri()
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
 }
 
 private fun openBatteryOptimizationSettings(context: Context) {
-    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    } else {
-        Intent(Settings.ACTION_SETTINGS)
-    }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }
 
