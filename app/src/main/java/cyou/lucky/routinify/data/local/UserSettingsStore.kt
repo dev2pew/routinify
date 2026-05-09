@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.domain.UserSettings
 import kotlinx.coroutines.flow.first
 
@@ -19,6 +21,9 @@ internal class UserSettingsStore(
         return UserSettings(
             onboardingCompleted = preferences[ONBOARDING_COMPLETED] ?: false,
             batteryPromptSuppressed = preferences[BATTERY_PROMPT_SUPPRESSED] ?: false,
+            themeMode = preferences[THEME_MODE]
+                ?.let { value -> ThemeMode.entries.firstOrNull { it.name == value } }
+                ?: ThemeMode.SYSTEM,
             dynamicColor = preferences[DYNAMIC_COLOR] ?: true,
             quietHoursEnabled = preferences[QUIET_HOURS_ENABLED] ?: false,
             quietStartHour = preferences[QUIET_START_HOUR] ?: 22,
@@ -30,6 +35,7 @@ internal class UserSettingsStore(
         context.userSettingsDataStore.edit { preferences ->
             preferences[ONBOARDING_COMPLETED] = settings.onboardingCompleted
             preferences[BATTERY_PROMPT_SUPPRESSED] = settings.batteryPromptSuppressed
+            preferences[THEME_MODE] = settings.themeMode.name
             preferences[DYNAMIC_COLOR] = settings.dynamicColor
             preferences[QUIET_HOURS_ENABLED] = settings.quietHoursEnabled
             preferences[QUIET_START_HOUR] = settings.quietStartHour
@@ -42,6 +48,8 @@ internal class UserSettingsStore(
             booleanPreferencesKey("onboarding_completed")
         private val BATTERY_PROMPT_SUPPRESSED: Preferences.Key<Boolean> =
             booleanPreferencesKey("battery_prompt_suppressed")
+        private val THEME_MODE: Preferences.Key<String> =
+            stringPreferencesKey("theme_mode")
         private val DYNAMIC_COLOR: Preferences.Key<Boolean> =
             booleanPreferencesKey("dynamic_color")
         private val QUIET_HOURS_ENABLED: Preferences.Key<Boolean> =

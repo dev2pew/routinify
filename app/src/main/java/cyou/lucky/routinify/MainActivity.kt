@@ -10,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import cyou.lucky.routinify.ui.RoutinifyAppRoute
-import cyou.lucky.routinify.ui.theme.RoutinifyTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,9 +17,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermission()
         setContent {
-            RoutinifyTheme {
-                RoutinifyAppRoute()
-            }
+            RoutinifyAppRoute()
         }
     }
 

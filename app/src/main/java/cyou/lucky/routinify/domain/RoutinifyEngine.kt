@@ -836,7 +836,7 @@ object RoutinifyEngine {
         .ofEpochMilli(epochMillis)
         .atZone(zoneId)
         .toLocalDateTime()
-        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+        .format(DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm"))
 
     fun formatDate(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String = Instant
         .ofEpochMilli(epochMillis)

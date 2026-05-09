@@ -1,5 +1,6 @@
 package cyou.lucky.routinify
 
+import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cyou.lucky.routinify.data.RoutinifyRepository
@@ -85,6 +86,29 @@ class RoutinifyRepositoryAndroidTest {
     }
 
     @Test
+    fun exportAndImportBackupRoundTripsThroughSelectedUri() = runBlocking {
+        val created = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Portable backup",
+            description = "Stored outside private app storage",
+            scheduledAtEpochMillis = System.currentTimeMillis() + 60_000,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val exportFile = File(appContext.filesDir, "portable-backup.json")
+        exportFile.delete()
+
+        repository.exportBackup(created, exportFile.toUri())
+        repository.save(RoutinifyDatabase())
+
+        val restored = repository.importBackup(exportFile.toUri())
+
+        assertTrue(exportFile.exists())
+        assertEquals("Portable backup", restored.tasks.single().name)
+    }
+
+    @Test
     fun restoreBackupFailsCleanlyWhenNoBackupExists() = runBlocking {
         cleanupFiles()
 
@@ -99,6 +123,7 @@ class RoutinifyRepositoryAndroidTest {
             "routinify-data.bin",
             "routinify-backup.bin",
             "routinify-backup.json",
+            "portable-backup.json",
         ).forEach { name ->
             File(appContext.filesDir, name).takeIf(File::exists)?.delete()
         }

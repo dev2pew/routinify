@@ -57,6 +57,13 @@ enum class BatteryOptimizationCard : JavaSerializable {
 }
 
 @Serializable
+enum class ThemeMode : JavaSerializable {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+@Serializable
 data class DeadlinePolicy(
     val mode: DeadlineMode = DeadlineMode.DISABLED,
     val exactAtEpochMillis: Long? = null,
@@ -228,6 +235,7 @@ data class PausePeriod(
 data class UserSettings(
     val onboardingCompleted: Boolean = false,
     val batteryPromptSuppressed: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val quietHoursEnabled: Boolean = false,
     val quietStartHour: Int = 22,
