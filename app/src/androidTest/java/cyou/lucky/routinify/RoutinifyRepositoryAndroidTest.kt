@@ -9,6 +9,7 @@ import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.StatisticsSection
 import cyou.lucky.routinify.domain.UserSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -139,6 +140,29 @@ class RoutinifyRepositoryAndroidTest {
         assertEquals(
             listOf(DashboardCard.SUMMARY, DashboardCard.OVERDUE),
             loaded.userSettings.dashboardVisibleCards,
+        )
+    }
+
+    @Test
+    fun expandedStatisticsSectionsPersistAcrossSaveAndLoad() = runBlocking {
+        val database = RoutinifyDatabase(
+            userSettings = UserSettings(
+                expandedStatisticsSections = listOf(
+                    StatisticsSection.VISUAL_STATISTICS,
+                    StatisticsSection.JOURNAL_LOG,
+                ),
+            ),
+        )
+
+        repository.save(database)
+        val loaded = repository.load()
+
+        assertEquals(
+            listOf(
+                StatisticsSection.VISUAL_STATISTICS,
+                StatisticsSection.JOURNAL_LOG,
+            ),
+            loaded.userSettings.expandedStatisticsSections,
         )
     }
 

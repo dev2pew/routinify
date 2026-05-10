@@ -17,6 +17,7 @@ import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.StatisticsSection
 import cyou.lucky.routinify.domain.SubtaskStatus
 import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.ThemeMode
@@ -379,6 +380,19 @@ class RoutinifyAppViewModel(
 
     fun resetDashboardVisibleCards() {
         updateDashboardVisibleCards(DashboardCard.entries)
+    }
+
+    fun updateExpandedStatisticsSections(sections: List<StatisticsSection>) {
+        mutate(UiMessage.Resource(R.string.message_statistics_updated)) { database ->
+            database.copy(
+                revision = database.revision + 1,
+                userSettings = database.userSettings.copy(
+                    expandedStatisticsSections = sections
+                        .distinct()
+                        .sortedBy(StatisticsSection::ordinal),
+                ),
+            )
+        }
     }
 
     private fun initialize() {

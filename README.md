@@ -37,7 +37,7 @@ Routinify is a Kotlin Android app for one-time tasks, flexible recurring routine
 - Routine freeze uses a reusable date-range dialog instead of a fixed `Pause 7d` action;
 - Routine occurrences open from each routine card, default to oldest-first ordering, support a reversible sort action, and scroll to today when possible;
 - Subtask chips open an action menu on tap and reset back to pending on long press when a status needs to be undone;
-- The statistics screen now includes a status ring, recent completion bars, and a monthly heatmap, while keeping the journal and version history in audit sections below the visual summaries;
+- The statistics screen now includes a status ring, recent completion bars, and a monthly heatmap, with all sections wrapped in persistent accordion cards and searchable journal/version audit panels collapsed by default;
 - Do Not Disturb now targets user-facing system DND settings first and falls back safely if the device does not expose that screen.
 
 ## Storage And Backup

@@ -1,10 +1,18 @@
 package cyou.lucky.routinify.ui
 
 import cyou.lucky.routinify.domain.ItemStatus
+import cyou.lucky.routinify.domain.JournalEntry
+import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RecurrenceRule
+import cyou.lucky.routinify.domain.RoutineSnapshot
+import cyou.lucky.routinify.domain.RoutineVersion
 import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
+import cyou.lucky.routinify.domain.StatisticsSection
+import cyou.lucky.routinify.domain.TaskSnapshot
+import cyou.lucky.routinify.domain.TaskVersion
 import cyou.lucky.routinify.domain.TaskDefinition
+import cyou.lucky.routinify.domain.DeadlinePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -195,6 +203,84 @@ class RoutinifyUiSupportTest {
         assertEquals(1f, segments.sumOf { it.fraction.toDouble() }.toFloat(), 0.001f)
     }
 
+    @Test
+    fun statisticsAccordionDefaultsKeepAuditSectionsCollapsed() {
+        assertEquals(
+            listOf(
+                StatisticsSection.VISUAL_STATISTICS,
+                StatisticsSection.DETAILED_STATISTICS,
+                StatisticsSection.COMPLETION_HISTORY,
+            ),
+            defaultExpandedStatisticsSections,
+        )
+    }
+
+    @Test
+    fun journalAndVersionFiltersMatchStructuredQueries() {
+        val journalEntries = listOf(
+            JournalEntry(
+                id = "journal-1",
+                createdAtEpochMillis = epoch("2026-05-09T09:00:00Z"),
+                eventType = "task edited",
+                message = "Laundry renamed",
+                entityId = "task-laundry",
+                metadata = "wash-room",
+            ),
+            JournalEntry(
+                id = "journal-2",
+                createdAtEpochMillis = epoch("2026-05-09T10:00:00Z"),
+                eventType = "routine frozen",
+                message = "Morning run frozen",
+                occurrenceId = "occ-2",
+            ),
+        )
+        val taskVersions = listOf(
+            taskVersion(
+                id = "task-version-1",
+                taskId = "task-laundry",
+                name = "Laundry",
+                changeReason = "renamed",
+            ),
+            taskVersion(
+                id = "task-version-2",
+                taskId = "task-dishes",
+                name = "Dishes",
+                changeReason = "created",
+            ),
+        )
+        val routineVersions = listOf(
+            routineVersion(
+                id = "routine-version-1",
+                routineId = "routine-run",
+                name = "Morning run",
+                changeReason = "freeze",
+            ),
+            routineVersion(
+                id = "routine-version-2",
+                routineId = "routine-read",
+                name = "Read",
+                changeReason = "created",
+            ),
+        )
+
+        assertEquals(
+            listOf("journal-1"),
+            filterJournalEntries(journalEntries, "wash-room").map { it.id },
+        )
+        assertEquals(
+            listOf("journal-2"),
+            filterJournalEntries(journalEntries, "occ-2").map { it.id },
+        )
+        assertEquals(
+            listOf("task-version-1"),
+            filterTaskVersions(taskVersions, "renamed").map { it.id },
+        )
+        assertEquals(
+            listOf("routine-version-1"),
+            filterRoutineVersions(routineVersions, "morning").map { it.id },
+        )
+    }
+
     private fun occurrence(
         id: String,
         scheduledAt: String,
@@ -242,4 +328,52 @@ class RoutinifyUiSupportTest {
 
     private fun epoch(value: String): Long =
         ZonedDateTime.parse(value).withZoneSameInstant(zoneId).toInstant().toEpochMilli()
+
+    private fun taskVersion(
+        id: String,
+        taskId: String,
+        name: String,
+        changeReason: String,
+    ): TaskVersion = TaskVersion(
+        id = id,
+        parentVersionId = null,
+        taskId = taskId,
+        versionNumber = 1,
+        snapshot = TaskSnapshot(
+            name = name,
+            description = "",
+            scheduledAtEpochMillis = epoch("2026-05-09T08:00:00Z"),
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            status = ItemStatus.PENDING,
+        ),
+        createdAtEpochMillis = epoch("2026-05-09T08:00:00Z"),
+        changeReason = changeReason,
+    )
+
+    private fun routineVersion(
+        id: String,
+        routineId: String,
+        name: String,
+        changeReason: String,
+    ): RoutineVersion = RoutineVersion(
+        id = id,
+        parentVersionId = null,
+        routineId = routineId,
+        versionNumber = 1,
+        snapshot = RoutineSnapshot(
+            name = name,
+            description = "",
+            recurrenceRule = RecurrenceRule(),
+            startAtEpochMillis = epoch("2026-05-09T08:00:00Z"),
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            status = ItemStatus.PENDING,
+            paused = false,
+        ),
+        createdAtEpochMillis = epoch("2026-05-09T08:00:00Z"),
+        changeReason = changeReason,
+    )
 }

@@ -6,9 +6,13 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.ItemStatus
+import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
+import cyou.lucky.routinify.domain.RoutineVersion
+import cyou.lucky.routinify.domain.StatisticsSection
 import cyou.lucky.routinify.domain.TaskDefinition
+import cyou.lucky.routinify.domain.TaskVersion
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -60,6 +64,12 @@ internal data class DefaultRoutineSections(
 private val dndSettingsActionOrder = listOf(
     Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS,
     Settings.ACTION_CONDITION_PROVIDER_SETTINGS,
+)
+
+internal val defaultExpandedStatisticsSections: List<StatisticsSection> = listOf(
+    StatisticsSection.VISUAL_STATISTICS,
+    StatisticsSection.DETAILED_STATISTICS,
+    StatisticsSection.COMPLETION_HISTORY,
 )
 
 internal fun sortOccurrences(
@@ -275,6 +285,62 @@ internal fun buildMonthlyHeatmapCells(
             date = date,
             count = countsByDate[date] ?: 0,
         )
+    }
+}
+
+internal fun filterJournalEntries(
+    entries: List<JournalEntry>,
+    query: String,
+): List<JournalEntry> {
+    val normalized = query.trim().lowercase()
+    if (normalized.isEmpty()) return entries
+    return entries.filter { entry ->
+        listOf(
+            entry.eventType,
+            entry.message,
+            entry.metadata,
+            entry.entityId.orEmpty(),
+            entry.versionId.orEmpty(),
+            entry.occurrenceId.orEmpty(),
+        ).any { candidate ->
+            candidate.lowercase().contains(normalized)
+        }
+    }
+}
+
+internal fun filterTaskVersions(
+    versions: List<TaskVersion>,
+    query: String,
+): List<TaskVersion> {
+    val normalized = query.trim().lowercase()
+    if (normalized.isEmpty()) return versions
+    return versions.filter { version ->
+        listOf(
+            version.taskId,
+            version.snapshot.name,
+            version.changeReason.orEmpty(),
+            version.versionNumber.toString(),
+        ).any { candidate ->
+            candidate.lowercase().contains(normalized)
+        }
+    }
+}
+
+internal fun filterRoutineVersions(
+    versions: List<RoutineVersion>,
+    query: String,
+): List<RoutineVersion> {
+    val normalized = query.trim().lowercase()
+    if (normalized.isEmpty()) return versions
+    return versions.filter { version ->
+        listOf(
+            version.routineId,
+            version.snapshot.name,
+            version.changeReason.orEmpty(),
+            version.versionNumber.toString(),
+        ).any { candidate ->
+            candidate.lowercase().contains(normalized)
+        }
     }
 }
 

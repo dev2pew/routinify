@@ -75,6 +75,16 @@ enum class DashboardCard : JavaSerializable {
 }
 
 @Serializable
+enum class StatisticsSection : JavaSerializable {
+    VISUAL_STATISTICS,
+    DETAILED_STATISTICS,
+    COMPLETION_HISTORY,
+    TASK_VERSIONS,
+    ROUTINE_VERSIONS,
+    JOURNAL_LOG,
+}
+
+@Serializable
 data class DeadlinePolicy(
     val mode: DeadlineMode = DeadlineMode.DISABLED,
     val exactAtEpochMillis: Long? = null,
@@ -253,6 +263,11 @@ data class UserSettings(
     val quietStartHour: Int = 22,
     val quietEndHour: Int = 7,
     val dashboardVisibleCards: List<DashboardCard> = DashboardCard.entries,
+    val expandedStatisticsSections: List<StatisticsSection> = listOf(
+        StatisticsSection.VISUAL_STATISTICS,
+        StatisticsSection.DETAILED_STATISTICS,
+        StatisticsSection.COMPLETION_HISTORY,
+    ),
 ) : JavaSerializable
 
 @Serializable

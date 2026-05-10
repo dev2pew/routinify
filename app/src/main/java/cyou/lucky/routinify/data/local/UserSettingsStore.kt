@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import cyou.lucky.routinify.domain.DashboardCard
+import cyou.lucky.routinify.domain.StatisticsSection
 import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.domain.UserSettings
 import kotlinx.coroutines.flow.first
@@ -35,6 +36,16 @@ internal class UserSettingsStore(
                 ?.sortedBy(DashboardCard::ordinal)
                 ?.takeIf { it.isNotEmpty() }
                 ?: DashboardCard.entries,
+            expandedStatisticsSections = if (STATISTICS_EXPANDED_SECTIONS in preferences.asMap()) {
+                preferences[STATISTICS_EXPANDED_SECTIONS]
+                    ?.mapNotNull { value ->
+                        StatisticsSection.entries.firstOrNull { it.name == value }
+                    }
+                    ?.sortedBy(StatisticsSection::ordinal)
+                    ?: emptyList()
+            } else {
+                UserSettings().expandedStatisticsSections
+            },
         )
     }
 
@@ -49,6 +60,9 @@ internal class UserSettingsStore(
             preferences[QUIET_END_HOUR] = settings.quietEndHour
             preferences[DASHBOARD_VISIBLE_CARDS] = settings.dashboardVisibleCards
                 .map(DashboardCard::name)
+                .toSet()
+            preferences[STATISTICS_EXPANDED_SECTIONS] = settings.expandedStatisticsSections
+                .map(StatisticsSection::name)
                 .toSet()
         }
     }
@@ -70,5 +84,7 @@ internal class UserSettingsStore(
             intPreferencesKey("quiet_end_hour")
         private val DASHBOARD_VISIBLE_CARDS: Preferences.Key<Set<String>> =
             stringSetPreferencesKey("dashboard_visible_cards")
+        private val STATISTICS_EXPANDED_SECTIONS: Preferences.Key<Set<String>> =
+            stringSetPreferencesKey("statistics_expanded_sections")
     }
 }
