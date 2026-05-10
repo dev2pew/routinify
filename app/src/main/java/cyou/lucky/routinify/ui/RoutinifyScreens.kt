@@ -50,8 +50,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -59,12 +57,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
@@ -83,7 +81,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -511,7 +508,10 @@ fun TasksScreen(
                 items(sections.today, key = { it.id }) { task ->
                     TaskCard(
                         task = task,
-                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteTask(database, task.id),
+                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteTask(
+                            database,
+                            task.id
+                        ),
                         onEdit = onEdit,
                         onComplete = onComplete,
                         onDismiss = onDismiss,
@@ -529,7 +529,10 @@ fun TasksScreen(
                 items(sections.upcoming, key = { it.id }) { task ->
                     TaskCard(
                         task = task,
-                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteTask(database, task.id),
+                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteTask(
+                            database,
+                            task.id
+                        ),
                         onEdit = onEdit,
                         onComplete = onComplete,
                         onDismiss = onDismiss,
@@ -684,7 +687,10 @@ fun RoutinesScreen(
                     val routineOccurrences = occurrencesByRoutineId[entry.routine.id].orEmpty()
                     RoutineCard(
                         routine = entry.routine,
-                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteRoutine(database, entry.routine.id),
+                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteRoutine(
+                            database,
+                            entry.routine.id
+                        ),
                         versionCount = database.routineVersions.count { it.routineId == entry.routine.id },
                         occurrenceCount = routineOccurrences.size,
                         currentOccurrence = entry.currentOccurrence,
@@ -708,7 +714,10 @@ fun RoutinesScreen(
                     val routineOccurrences = occurrencesByRoutineId[entry.routine.id].orEmpty()
                     RoutineCard(
                         routine = entry.routine,
-                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteRoutine(database, entry.routine.id),
+                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteRoutine(
+                            database,
+                            entry.routine.id
+                        ),
                         versionCount = database.routineVersions.count { it.routineId == entry.routine.id },
                         occurrenceCount = routineOccurrences.size,
                         currentOccurrence = entry.currentOccurrence,
@@ -780,7 +789,10 @@ fun RoutinesScreen(
                     val routineOccurrences = occurrencesByRoutineId[entry.routine.id].orEmpty()
                     RoutineCard(
                         routine = entry.routine,
-                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteRoutine(database, entry.routine.id),
+                        canPermanentlyDelete = RoutinifyEngine.canPermanentlyDeleteRoutine(
+                            database,
+                            entry.routine.id
+                        ),
                         versionCount = database.routineVersions.count { it.routineId == entry.routine.id },
                         occurrenceCount = routineOccurrences.size,
                         currentOccurrence = entry.currentOccurrence,
@@ -1788,7 +1800,11 @@ private fun TaskCard(
 ) {
     val context = LocalContext.current
     var actionsExpanded by rememberSaveable(task.id) { mutableStateOf(false) }
-    var confirmIncompleteAction by rememberSaveable(task.id) { mutableStateOf<TaskActionRequest?>(null) }
+    var confirmIncompleteAction by rememberSaveable(task.id) {
+        mutableStateOf<TaskActionRequest?>(
+            null
+        )
+    }
     var confirmDelete by rememberSaveable(task.id) { mutableStateOf(false) }
     val hasIncompleteRequiredSubtasks = hasIncompleteRequiredSubtasks(task.subtasks)
     val taskIsActionable = task.status == ItemStatus.PENDING || task.status == ItemStatus.MISSED
@@ -2030,7 +2046,11 @@ private fun RoutineCard(
 ) {
     var actionsExpanded by rememberSaveable(routine.id) { mutableStateOf(false) }
     var confirmDelete by rememberSaveable(routine.id) { mutableStateOf(false) }
-    var confirmIncompleteAction by rememberSaveable(routine.id) { mutableStateOf<TaskActionRequest?>(null) }
+    var confirmIncompleteAction by rememberSaveable(routine.id) {
+        mutableStateOf<TaskActionRequest?>(
+            null
+        )
+    }
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(
@@ -2100,7 +2120,8 @@ private fun RoutineCard(
                 if (currentOccurrence != null &&
                     currentOccurrence.status in listOf(ItemStatus.PENDING, ItemStatus.MISSED)
                 ) {
-                    val hasIncompleteSubtasks = hasIncompleteRequiredSubtasks(currentOccurrence.subtasks)
+                    val hasIncompleteSubtasks =
+                        hasIncompleteRequiredSubtasks(currentOccurrence.subtasks)
                     CaptionedIconButton(
                         icon = Icons.Rounded.CheckCircle,
                         label = stringResource(R.string.action_complete_occurrence),
@@ -2846,15 +2867,21 @@ private fun TaskPropertiesDialog(
             PropertyList(
                 lines = listOf(
                     stringResource(R.string.properties_label_status) to stringResource(task.status.labelResId()),
-                    stringResource(R.string.properties_label_scheduled) to formatDisplayDateTime(task.scheduledAtEpochMillis),
+                    stringResource(R.string.properties_label_scheduled) to formatDisplayDateTime(
+                        task.scheduledAtEpochMillis
+                    ),
                     stringResource(R.string.properties_label_deadline) to task.deadlinePolicy.relativeMinutes?.let {
                         "${it} min"
                     }.orEmpty().ifBlank { stringResource(R.string.value_none) },
                     stringResource(R.string.properties_label_created) to formatDisplayDateTime(task.createdAtEpochMillis),
                     stringResource(R.string.properties_label_updated) to formatDisplayDateTime(task.updatedAtEpochMillis),
-                    stringResource(R.string.properties_label_completed) to task.completedAtEpochMillis?.let(::formatDisplayDateTime).orEmpty()
+                    stringResource(R.string.properties_label_completed) to task.completedAtEpochMillis?.let(
+                        ::formatDisplayDateTime
+                    ).orEmpty()
                         .ifBlank { stringResource(R.string.value_none) },
-                    stringResource(R.string.properties_label_missed) to task.missedAtEpochMillis?.let(::formatDisplayDateTime).orEmpty()
+                    stringResource(R.string.properties_label_missed) to task.missedAtEpochMillis?.let(
+                        ::formatDisplayDateTime
+                    ).orEmpty()
                         .ifBlank { stringResource(R.string.value_none) },
                     stringResource(R.string.properties_label_versions) to versionCount.toString(),
                 ),
@@ -2890,7 +2917,8 @@ private fun TaskVersionsDialog(
                                 R.string.version_history_entry,
                                 version.versionNumber,
                                 formatDisplayDateTime(version.createdAtEpochMillis),
-                                version.changeReason ?: stringResource(R.string.version_reason_unknown),
+                                version.changeReason
+                                    ?: stringResource(R.string.version_reason_unknown),
                             ),
                         )
                     }
@@ -2946,9 +2974,15 @@ private fun RoutinePropertiesDialog(
                         (if (routine.paused) ItemStatus.PAUSED else routine.status).labelResId(),
                     ),
                     stringResource(R.string.properties_label_recurrence) to recurrenceLabel(routine.recurrenceRule),
-                    stringResource(R.string.properties_label_scheduled) to formatDisplayDateTime(routine.startAtEpochMillis),
-                    stringResource(R.string.properties_label_created) to formatDisplayDateTime(routine.createdAtEpochMillis),
-                    stringResource(R.string.properties_label_updated) to formatDisplayDateTime(routine.updatedAtEpochMillis),
+                    stringResource(R.string.properties_label_scheduled) to formatDisplayDateTime(
+                        routine.startAtEpochMillis
+                    ),
+                    stringResource(R.string.properties_label_created) to formatDisplayDateTime(
+                        routine.createdAtEpochMillis
+                    ),
+                    stringResource(R.string.properties_label_updated) to formatDisplayDateTime(
+                        routine.updatedAtEpochMillis
+                    ),
                     stringResource(R.string.properties_label_versions) to versionCount.toString(),
                     stringResource(R.string.properties_label_occurrences) to occurrenceCount.toString(),
                     stringResource(R.string.properties_label_pause_state) to stringResource(
@@ -2987,7 +3021,8 @@ private fun RoutineVersionsDialog(
                                 R.string.version_history_entry,
                                 version.versionNumber,
                                 formatDisplayDateTime(version.createdAtEpochMillis),
-                                version.changeReason ?: stringResource(R.string.version_reason_unknown),
+                                version.changeReason
+                                    ?: stringResource(R.string.version_reason_unknown),
                             ),
                         )
                     }

@@ -183,11 +183,11 @@ internal fun splitRoutinesForDefaultView(
                 entry.routine.status !in listOf(ItemStatus.ARCHIVED, ItemStatus.DELETED) &&
                 entry !in todayEntries &&
                 (
-                    occurrence == null ||
-                            (occurrence.status == ItemStatus.PENDING &&
-                                    occurrence.scheduledAtEpochMillis.toLocalDate(zoneId)
-                                        .isAfter(today))
-                    )
+                        occurrence == null ||
+                                (occurrence.status == ItemStatus.PENDING &&
+                                        occurrence.scheduledAtEpochMillis.toLocalDate(zoneId)
+                                            .isAfter(today))
+                        )
     }
     val completedEntries = sortedEntries.filter { entry ->
         entry.currentOccurrence?.status in listOf(
