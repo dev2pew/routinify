@@ -325,17 +325,19 @@ Tasks and Routine Occurrences may use the following statuses:
 1. pending;
 2. done;
 3. done_late;
-4. missed;
-5. skipped;
-6. dismissed;
-7. paused;
-8. archived;
-9. deleted.
+4. done_partially;
+5. missed;
+6. skipped;
+7. dismissed;
+8. paused;
+9. archived;
+10. deleted.
 ```
 
 Rules:
 
 * `done_late` is used when an item was missed or completed after its deadline;
+* `done_partially` is used when all required subtasks resolve but one or more subtasks were skipped or dismissed;
 * `missed` does not permanently block completion;
 * reopening an item must be recorded;
 * marking an item undone must be recorded;
@@ -547,6 +549,7 @@ Interaction requirements:
 * Routine history should default to chronological ascending order;
 * Routine history should allow reversing the order in-place;
 * Routine history should jump to today when the dialog opens when such an occurrence exists;
+* The app may generate missing near-future occurrences automatically as an internal detail instead of exposing a manual generate action in the primary UI;
 * Future occurrences should be visible through a specialized Upcoming/Occurrences menu rather than being freely editable in the default routine card;
 * If the app allows editing one future occurrence, the UI must use an explicit confirmation and must explain that the change affects only that occurrence, not the routine definition;
 * Prefer editing the routine definition/recurrence rule over editing generated future occurrences directly.
@@ -1446,7 +1449,7 @@ Rules:
 * TODO: finalize Settings screen redesign;
 * TODO: finalize Dashboard card customization UX;
 * TODO: decide whether `Library` is still needed later; dismissed as mandatory for now;
-* TODO: finalize item-specific History / Occurrences / Properties UI patterns;
+* TODO: refine item-specific History / Occurrences / Properties filtering and larger-screen presentation;
 * TODO: finalize Dashboard customization card list and default visibility;
 * TODO: finalize flexible recurrence UI;
 * TODO: finalize leap-day and short-month recurrence UX copy;

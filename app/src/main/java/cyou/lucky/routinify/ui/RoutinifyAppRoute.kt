@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddTask
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -62,10 +61,6 @@ import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
 import kotlinx.coroutines.launch
 
-private sealed interface ConfirmationAction {
-    data class ArchiveTask(val taskId: String) : ConfirmationAction
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutinifyAppRoute(
@@ -102,19 +97,21 @@ fun RoutinifyAppRoute(
                 onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
                 onRequestIgnoreBatteryOptimization = { requestIgnoreBatteryOptimization(context) },
                 onOpenDndSettings = { openDndSettings(context) },
-                onGenerateNextMonthOccurrences = viewModel::generateNextMonthOccurrences,
                 onCompleteTask = viewModel::completeTask,
+                onDismissTask = viewModel::dismissTask,
                 onCompleteOccurrence = viewModel::completeOccurrence,
+                onDismissOccurrence = viewModel::dismissOccurrence,
                 onReopenTask = viewModel::reopenTask,
-                onArchiveTask = viewModel::deleteTask,
+                onDeleteTask = viewModel::deleteTask,
                 onMarkTaskSubtask = viewModel::markTaskSubtask,
                 onEditTaskRequest = viewModel::editTask,
                 onCreateTaskRequest = viewModel::createTask,
                 onEditRoutineRequest = viewModel::editRoutine,
                 onCreateRoutineRequest = viewModel::createRoutine,
                 onMarkOccurrenceSubtask = viewModel::markOccurrenceSubtask,
-                onPauseRoutine = viewModel::pauseRoutineForWeek,
+                onFreezeRoutine = viewModel::freezeRoutine,
                 onResumeRoutine = viewModel::resumeRoutine,
+                onDeleteRoutine = viewModel::deleteRoutine,
                 onQuietHoursToggle = {
                     viewModel.updateQuietHours(!state.database.userSettings.quietHoursEnabled)
                 },
@@ -142,19 +139,21 @@ fun RoutinifyAppContent(
     onOpenBatterySettings: () -> Unit,
     onRequestIgnoreBatteryOptimization: () -> Unit,
     onOpenDndSettings: () -> Boolean,
-    onGenerateNextMonthOccurrences: () -> Unit,
-    onCompleteTask: (String) -> Unit,
-    onCompleteOccurrence: (String) -> Unit,
+    onCompleteTask: (String, Boolean) -> Unit,
+    onDismissTask: (String, Boolean) -> Unit,
+    onCompleteOccurrence: (String, Boolean) -> Unit,
+    onDismissOccurrence: (String, Boolean) -> Unit,
     onReopenTask: (String) -> Unit,
-    onArchiveTask: (String) -> Unit,
+    onDeleteTask: (String, Boolean) -> Unit,
     onMarkTaskSubtask: (String, String, cyou.lucky.routinify.domain.SubtaskStatus) -> Unit,
     onEditTaskRequest: (String, String, String, String, String, String) -> Unit,
     onCreateTaskRequest: (String, String, String, String, String) -> Unit,
     onEditRoutineRequest: (String, String, String, String, String, RecurrenceRule, String) -> Unit,
     onCreateRoutineRequest: (String, String, String, String, RecurrenceRule, String) -> Unit,
     onMarkOccurrenceSubtask: (String, String, cyou.lucky.routinify.domain.SubtaskStatus) -> Unit,
-    onPauseRoutine: (String) -> Unit,
+    onFreezeRoutine: (String, Long, Long, String) -> Unit,
     onResumeRoutine: (String) -> Unit,
+    onDeleteRoutine: (String, Boolean) -> Unit,
     onQuietHoursToggle: () -> Unit,
     onUpdateDashboardVisibleCards: (List<DashboardCard>) -> Unit,
     onResetDashboardVisibleCards: () -> Unit,
@@ -166,7 +165,6 @@ fun RoutinifyAppContent(
     modifier: Modifier = Modifier,
 ) {
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
-    var confirmationAction by remember { mutableStateOf<ConfirmationAction?>(null) }
     var showBatteryDialog by rememberSaveable { mutableStateOf(false) }
     var dashboardMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var showDashboardCustomizationDialog by rememberSaveable { mutableStateOf(false) }
@@ -290,15 +288,7 @@ fun RoutinifyAppContent(
                                         }
                                     }
 
-                                    AppDestination.ROUTINES -> {
-                                        IconButton(onClick = onGenerateNextMonthOccurrences) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Autorenew,
-                                                contentDescription = stringResource(R.string.action_generate),
-                                            )
-                                        }
-                                    }
-
+                                    AppDestination.ROUTINES,
                                     AppDestination.TASKS,
                                     AppDestination.STATS,
                                     AppDestination.SETTINGS -> Unit
@@ -348,9 +338,9 @@ fun RoutinifyAppContent(
                                 database = database,
                                 onCreateTask = { editorTarget = EditorTarget.NewTask },
                                 onCreateRoutine = { editorTarget = EditorTarget.NewRoutine },
-                                onCompleteTask = onCompleteTask,
+                                onCompleteTask = { onCompleteTask(it, false) },
                                 onReopenTask = onReopenTask,
-                                onCompleteOccurrence = onCompleteOccurrence,
+                                onCompleteOccurrence = { onCompleteOccurrence(it, false) },
                             )
                         }
                         composable<TasksRoute> {
@@ -358,10 +348,9 @@ fun RoutinifyAppContent(
                                 database = database,
                                 onEdit = { editorTarget = EditorTarget.EditTask(it.id) },
                                 onComplete = onCompleteTask,
+                                onDismiss = onDismissTask,
                                 onReopen = onReopenTask,
-                                onDelete = {
-                                    confirmationAction = ConfirmationAction.ArchiveTask(it)
-                                },
+                                onDelete = onDeleteTask,
                                 onSubtask = onMarkTaskSubtask,
                             )
                         }
@@ -370,9 +359,11 @@ fun RoutinifyAppContent(
                                 database = database,
                                 onEdit = { editorTarget = EditorTarget.EditRoutine(it.id) },
                                 onCompleteOccurrence = onCompleteOccurrence,
+                                onDismissOccurrence = onDismissOccurrence,
                                 onSubtask = onMarkOccurrenceSubtask,
-                                onPause = onPauseRoutine,
+                                onFreeze = onFreezeRoutine,
                                 onResume = onResumeRoutine,
+                                onDeleteRoutine = onDeleteRoutine,
                             )
                         }
                         composable<StatisticsRoute> {
@@ -435,22 +426,6 @@ fun RoutinifyAppContent(
                 onSuppressBatteryPrompt()
             },
         )
-    }
-
-    when (val action = confirmationAction) {
-        is ConfirmationAction.ArchiveTask -> ConfirmActionDialog(
-            title = stringResource(R.string.dialog_confirm_archive_title),
-            body = stringResource(R.string.dialog_confirm_archive_body),
-            confirmLabel = stringResource(R.string.action_archive),
-            dismissLabel = stringResource(R.string.action_cancel),
-            onConfirm = {
-                confirmationAction = null
-                onArchiveTask(action.taskId)
-            },
-            onDismiss = { confirmationAction = null },
-        )
-
-        null -> Unit
     }
 
     EditorDialogHost(

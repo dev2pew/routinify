@@ -44,9 +44,11 @@ import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun EditorDialogHost(
@@ -631,6 +633,174 @@ fun ConfirmActionDialog(
     )
 }
 
+@Composable
+fun FreezeRoutineDialog(
+    routineName: String,
+    initialStartAtEpochMillis: Long,
+    initialEndAtEpochMillis: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (Long, Long, String) -> Unit,
+) {
+    val zoneId = ZoneId.systemDefault()
+    var startDateText by rememberSaveable {
+        mutableStateOf(formatFreezeDate(initialStartAtEpochMillis, zoneId))
+    }
+    var endDateText by rememberSaveable {
+        mutableStateOf(formatFreezeDate(initialEndAtEpochMillis, zoneId))
+    }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var showStartPicker by rememberSaveable { mutableStateOf(false) }
+    var showEndPicker by rememberSaveable { mutableStateOf(false) }
+    val parsedStart = parseFreezeDate(startDateText, zoneId)
+    val parsedEnd = parseFreezeDate(endDateText, zoneId)
+    val validationError = when {
+        parsedStart == null || parsedEnd == null -> R.string.error_invalid_freeze_date
+        parsedEnd.isBefore(parsedStart) -> R.string.error_invalid_freeze_range
+        else -> null
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_freeze_routine_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = routineName,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                OutlinedTextField(
+                    value = startDateText,
+                    onValueChange = { startDateText = it },
+                    label = { Text(stringResource(R.string.label_freeze_from)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = endDateText,
+                    onValueChange = { endDateText = it },
+                    label = { Text(stringResource(R.string.label_freeze_until)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.label_date_format_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AssistChip(
+                        onClick = { showStartPicker = true },
+                        label = { Text(stringResource(R.string.label_freeze_from)) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.DateRange, contentDescription = null)
+                        },
+                    )
+                    AssistChip(
+                        onClick = { showEndPicker = true },
+                        label = { Text(stringResource(R.string.label_freeze_until)) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.DateRange, contentDescription = null)
+                        },
+                    )
+                }
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it },
+                    label = { Text(stringResource(R.string.label_freeze_reason)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (validationError != null) {
+                    Text(
+                        text = stringResource(validationError),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = validationError == null,
+                onClick = {
+                    val start = requireNotNull(parsedStart)
+                    val end = requireNotNull(parsedEnd)
+                    onConfirm(
+                        start.atStartOfDay(zoneId).toInstant().toEpochMilli(),
+                        end.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli() - 1L,
+                        reason.trim(),
+                    )
+                },
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+
+    if (showStartPicker) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = parsedStart?.atStartOfDay(zoneId)?.toInstant()
+                ?.toEpochMilli() ?: initialStartAtEpochMillis,
+        )
+        DatePickerDialog(
+            onDismissRequest = { showStartPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val selected = state.selectedDateMillis ?: initialStartAtEpochMillis
+                        startDateText = formatFreezeDate(selected, zoneId)
+                        showStartPicker = false
+                    },
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartPicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+
+    if (showEndPicker) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = parsedEnd?.atStartOfDay(zoneId)?.toInstant()
+                ?.toEpochMilli() ?: initialEndAtEpochMillis,
+        )
+        DatePickerDialog(
+            onDismissRequest = { showEndPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val selected = state.selectedDateMillis ?: initialEndAtEpochMillis
+                        endDateText = formatFreezeDate(selected, zoneId)
+                        showEndPicker = false
+                    },
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndPicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+}
+
 private fun parseSubtaskNames(value: String): List<String> = value
     .replace(',', '\n')
     .lines()
@@ -664,3 +834,18 @@ private fun mergeTime(existingEpochMillis: Long, hour: Int, minute: Int): Long {
         .toInstant()
         .toEpochMilli()
 }
+
+private fun formatFreezeDate(
+    epochMillis: Long,
+    zoneId: ZoneId,
+): String = Instant.ofEpochMilli(epochMillis)
+    .atZone(zoneId)
+    .toLocalDate()
+    .format(DateTimeFormatter.ISO_LOCAL_DATE)
+
+private fun parseFreezeDate(
+    value: String,
+    zoneId: ZoneId,
+): LocalDate? = runCatching {
+    LocalDate.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE)
+}.getOrNull()

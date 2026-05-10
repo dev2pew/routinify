@@ -17,6 +17,7 @@ enum class ItemStatus : JavaSerializable {
     PENDING,
     DONE,
     DONE_LATE,
+    DONE_PARTIALLY,
     MISSED,
     SKIPPED,
     DISMISSED,

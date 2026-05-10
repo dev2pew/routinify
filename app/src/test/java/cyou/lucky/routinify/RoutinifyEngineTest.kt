@@ -133,6 +133,88 @@ class RoutinifyEngineTest {
     }
 
     @Test
+    fun resolvingLastSubtaskAutoMarksTaskDonePartiallyWhenSkippedExists() {
+        val scheduled = epoch("2026-04-03T19:00")
+        val database = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "travel prep",
+            description = "",
+            scheduledAtEpochMillis = scheduled,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("pack", "print ticket")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = scheduled - 10_000,
+        )
+        val task = database.tasks.single()
+        val skipped = RoutinifyEngine.markSubtask(
+            database = database,
+            ownerId = task.id,
+            subtaskId = task.subtasks.first().id,
+            status = SubtaskStatus.SKIPPED,
+            isOccurrence = false,
+        )
+
+        val resolved = RoutinifyEngine.markSubtask(
+            database = skipped,
+            ownerId = task.id,
+            subtaskId = task.subtasks.last().id,
+            status = SubtaskStatus.DONE,
+            isOccurrence = false,
+            at = scheduled,
+        )
+
+        assertEquals(ItemStatus.DONE_PARTIALLY, resolved.tasks.single().status)
+        assertEquals(ItemStatus.DONE_PARTIALLY, resolved.completionRecords.single().status)
+    }
+
+    @Test
+    fun dismissTaskCreatesDismissedCompletionRecord() {
+        val scheduled = epoch("2026-04-03T19:00")
+        val database = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "meeting",
+            description = "",
+            scheduledAtEpochMillis = scheduled,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = scheduled - 10_000,
+        )
+
+        val dismissed = RoutinifyEngine.dismissTask(database, database.tasks.single().id, scheduled)
+
+        assertEquals(ItemStatus.DISMISSED, dismissed.tasks.single().status)
+        assertEquals(ItemStatus.DISMISSED, dismissed.completionRecords.single().status)
+    }
+
+    @Test
+    fun permanentDeleteErasesHistoryFreeTask() {
+        val scheduled = epoch("2026-04-03T19:00")
+        val database = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "scratch",
+            description = "",
+            scheduledAtEpochMillis = scheduled,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = scheduled - 10_000,
+        )
+        val task = database.tasks.single()
+
+        val deleted = RoutinifyEngine.deleteTask(
+            database = database,
+            taskId = task.id,
+            permanently = true,
+            at = scheduled,
+        )
+
+        assertTrue(deleted.tasks.none { it.id == task.id })
+        assertTrue(deleted.taskVersions.none { it.taskId == task.id })
+        assertTrue(deleted.journalRecords.none { it.entityId == task.id })
+    }
+
+    @Test
     fun recurrenceGenerationCreatesSeparateOccurrenceReferencingCurrentVersion() {
         val start = epoch("2026-04-03T08:00")
         val database = RoutinifyEngine.createRoutine(

@@ -150,6 +150,27 @@ object RoutinifyEngine {
         )
     }
 
+    fun deleteTask(
+        database: RoutinifyDatabase,
+        taskId: String,
+        permanently: Boolean,
+        at: Long = now(),
+    ): RoutinifyDatabase = if (permanently) {
+        hardDeleteTask(database, taskId)
+    } else {
+        softDeleteTask(database, taskId, at)
+    }
+
+    fun canPermanentlyDeleteTask(
+        database: RoutinifyDatabase,
+        taskId: String,
+    ): Boolean {
+        val task = database.tasks.firstOrNull { it.id == taskId } ?: return false
+        return task.completedAtEpochMillis == null &&
+                task.missedAtEpochMillis == null &&
+                database.completionRecords.none { it.kind == ItemKind.TASK && it.itemId == taskId }
+    }
+
     fun createRoutine(
         database: RoutinifyDatabase,
         name: String,
@@ -346,6 +367,54 @@ object RoutinifyEngine {
         )
     }
 
+    fun softDeleteRoutine(
+        database: RoutinifyDatabase,
+        routineId: String,
+        at: Long = now(),
+    ): RoutinifyDatabase {
+        val routine = database.routines.firstOrNull { it.id == routineId }
+            ?: throw IllegalArgumentException("Routine was not found.")
+        val deleted = routine.copy(
+            status = ItemStatus.DELETED,
+            deletedAtEpochMillis = at,
+            updatedAtEpochMillis = at,
+        )
+        return database.copy(
+            revision = database.revision + 1,
+            routines = database.routines.replace(routineId, deleted) { it.id },
+            journalRecords = database.journalRecords + journal(
+                eventType = "routine deleted",
+                message = "Routine '${routine.name}' was archived instead of being erased because history may reference it.",
+                kind = ItemKind.ROUTINE,
+                entityId = routine.id,
+                versionId = routine.activeVersionId,
+                at = at,
+            ),
+        )
+    }
+
+    fun deleteRoutine(
+        database: RoutinifyDatabase,
+        routineId: String,
+        permanently: Boolean,
+        at: Long = now(),
+    ): RoutinifyDatabase = if (permanently) {
+        hardDeleteRoutine(database, routineId)
+    } else {
+        softDeleteRoutine(database, routineId, at)
+    }
+
+    fun canPermanentlyDeleteRoutine(
+        database: RoutinifyDatabase,
+        routineId: String,
+    ): Boolean {
+        val routine = database.routines.firstOrNull { it.id == routineId } ?: return false
+        return routine.deletedAtEpochMillis == null &&
+                database.occurrences.none { it.routineId == routineId } &&
+                database.completionRecords.none { it.itemId == routineId } &&
+                database.pausePeriods.none { routineId in it.affectedRoutineIds }
+    }
+
     fun generateOccurrences(
         database: RoutinifyDatabase,
         fromEpochMillis: Long,
@@ -410,11 +479,11 @@ object RoutinifyEngine {
             val occurrence = database.occurrences.firstOrNull { it.id == ownerId }
                 ?: throw IllegalArgumentException("Occurrence was not found.")
             require(occurrence.subtasks.containsSubtask(subtaskId)) { "Subtask was not found." }
-            val updated =
+            val updatedOccurrence =
                 occurrence.copy(subtasks = occurrence.subtasks.markSubtask(subtaskId, status))
-            database.copy(
+            val updatedDatabase = database.copy(
                 revision = database.revision + 1,
-                occurrences = database.occurrences.replace(ownerId, updated) { it.id },
+                occurrences = database.occurrences.replace(ownerId, updatedOccurrence) { it.id },
                 journalRecords = database.journalRecords + subtaskJournal(
                     status,
                     ownerId,
@@ -425,17 +494,23 @@ object RoutinifyEngine {
                     at
                 ),
             )
+            autoResolveOccurrenceAfterSubtaskChange(
+                database = updatedDatabase,
+                previousOccurrence = occurrence,
+                updatedOccurrence = updatedOccurrence,
+                at = at,
+            )
         } else {
             val task = database.tasks.firstOrNull { it.id == ownerId }
                 ?: throw IllegalArgumentException("Task was not found.")
             require(task.subtasks.containsSubtask(subtaskId)) { "Subtask was not found." }
-            val updated = task.copy(
+            val updatedTask = task.copy(
                 subtasks = task.subtasks.markSubtask(subtaskId, status),
                 updatedAtEpochMillis = at
             )
-            database.copy(
+            val updatedDatabase = database.copy(
                 revision = database.revision + 1,
-                tasks = database.tasks.replace(ownerId, updated) { it.id },
+                tasks = database.tasks.replace(ownerId, updatedTask) { it.id },
                 journalRecords = database.journalRecords + subtaskJournal(
                     status,
                     ownerId,
@@ -446,6 +521,12 @@ object RoutinifyEngine {
                     at
                 ),
             )
+            autoResolveTaskAfterSubtaskChange(
+                database = updatedDatabase,
+                previousTask = task,
+                updatedTask = updatedTask,
+                at = at,
+            )
         }
     }
 
@@ -453,87 +534,74 @@ object RoutinifyEngine {
         database: RoutinifyDatabase,
         taskId: String,
         at: Long = now(),
+        allowIncompleteSubtasks: Boolean = false,
     ): RoutinifyDatabase {
         val task = database.tasks.firstOrNull { it.id == taskId }
             ?: throw IllegalArgumentException("Task was not found.")
         require(task.status != ItemStatus.DELETED) { "Deleted tasks cannot be completed." }
-        require(task.status != ItemStatus.DONE && task.status != ItemStatus.DONE_LATE) { "Task is already completed. Reopen it before completing it again." }
-        require(allRequiredSubtasksFinished(task.subtasks)) { "Complete, skip, miss, or dismiss every required subtask first." }
-        val deadline = deadlineAt(task.deadlinePolicy, task.scheduledAtEpochMillis)
-        val status =
-            if (deadline != null && at > deadline) ItemStatus.DONE_LATE else ItemStatus.DONE
-        val completion = CompletionRecord(
-            id = newId(),
-            itemId = task.id,
-            versionId = task.activeVersionId,
-            kind = ItemKind.TASK,
-            scheduledAtEpochMillis = task.scheduledAtEpochMillis,
-            deadlineAtEpochMillis = deadline,
-            missedAtEpochMillis = task.missedAtEpochMillis,
+        require(!task.status.isCompletionTerminal()) {
+            "Task is already completed. Reopen it before completing it again."
+        }
+        require(allowIncompleteSubtasks || allRequiredSubtasksFinished(task.subtasks)) {
+            "Complete, skip, miss, or dismiss every required subtask first."
+        }
+        val status = resolveCompletionStatus(
+            subtasks = task.subtasks,
+            deadlineAtEpochMillis = deadlineAt(task.deadlinePolicy, task.scheduledAtEpochMillis),
             completedAtEpochMillis = at,
-            status = status,
         )
-        val updated =
-            task.copy(status = status, completedAtEpochMillis = at, updatedAtEpochMillis = at)
-        return database.copy(
-            revision = database.revision + 1,
-            tasks = database.tasks.replace(taskId, updated) { it.id },
-            completionRecords = database.completionRecords + completion,
-            journalRecords = database.journalRecords + journal(
-                eventType = if (status == ItemStatus.DONE_LATE) "item marked done late" else "status changed",
-                message = "Task '${task.name}' marked ${
-                    status.name.lowercase().replace('_', ' ')
-                }.",
-                kind = ItemKind.TASK,
-                entityId = task.id,
-                versionId = task.activeVersionId,
-                at = at,
-            ),
-        )
+        return applyTaskTerminalStatus(database, task, status, at)
     }
 
     fun completeOccurrence(
         database: RoutinifyDatabase,
         occurrenceId: String,
         at: Long = now(),
+        allowIncompleteSubtasks: Boolean = false,
     ): RoutinifyDatabase {
         val occurrence = database.occurrences.firstOrNull { it.id == occurrenceId }
             ?: throw IllegalArgumentException("Occurrence was not found.")
-        require(occurrence.status != ItemStatus.DONE && occurrence.status != ItemStatus.DONE_LATE) { "Occurrence is already completed." }
-        require(allRequiredSubtasksFinished(occurrence.subtasks)) { "Complete, skip, miss, or dismiss every required subtask first." }
-        val status =
-            if (occurrence.deadlineAtEpochMillis != null && at > occurrence.deadlineAtEpochMillis) {
-                ItemStatus.DONE_LATE
-            } else {
-                ItemStatus.DONE
-            }
-        val completion = CompletionRecord(
-            id = newId(),
-            itemId = occurrence.routineId,
-            versionId = occurrence.routineVersionId,
-            occurrenceId = occurrence.id,
-            kind = ItemKind.ROUTINE_OCCURRENCE,
-            scheduledAtEpochMillis = occurrence.scheduledAtEpochMillis,
+        require(!occurrence.status.isCompletionTerminal()) { "Occurrence is already completed." }
+        require(allowIncompleteSubtasks || allRequiredSubtasksFinished(occurrence.subtasks)) {
+            "Complete, skip, miss, or dismiss every required subtask first."
+        }
+        val status = resolveCompletionStatus(
+            subtasks = occurrence.subtasks,
             deadlineAtEpochMillis = occurrence.deadlineAtEpochMillis,
-            missedAtEpochMillis = occurrence.missedAtEpochMillis,
             completedAtEpochMillis = at,
-            status = status,
         )
-        val updated = occurrence.copy(status = status, completedAtEpochMillis = at)
-        return database.copy(
-            revision = database.revision + 1,
-            occurrences = database.occurrences.replace(occurrenceId, updated) { it.id },
-            completionRecords = database.completionRecords + completion,
-            journalRecords = database.journalRecords + journal(
-                eventType = if (status == ItemStatus.DONE_LATE) "item marked done late" else "status changed",
-                message = "Routine occurrence marked ${status.name.lowercase().replace('_', ' ')}.",
-                kind = ItemKind.ROUTINE_OCCURRENCE,
-                entityId = occurrence.routineId,
-                versionId = occurrence.routineVersionId,
-                occurrenceId = occurrence.id,
-                at = at,
-            ),
-        )
+        return applyOccurrenceTerminalStatus(database, occurrence, status, at)
+    }
+
+    fun dismissTask(
+        database: RoutinifyDatabase,
+        taskId: String,
+        at: Long = now(),
+        allowIncompleteSubtasks: Boolean = false,
+    ): RoutinifyDatabase {
+        val task = database.tasks.firstOrNull { it.id == taskId }
+            ?: throw IllegalArgumentException("Task was not found.")
+        require(task.status != ItemStatus.DELETED) { "Deleted tasks cannot be dismissed." }
+        require(!task.status.isTerminalForManualAction()) { "Task is already resolved." }
+        require(allowIncompleteSubtasks || allRequiredSubtasksFinished(task.subtasks)) {
+            "Complete, skip, miss, or dismiss every required subtask first."
+        }
+        return applyTaskTerminalStatus(database, task, ItemStatus.DISMISSED, at)
+    }
+
+    fun dismissOccurrence(
+        database: RoutinifyDatabase,
+        occurrenceId: String,
+        at: Long = now(),
+        allowIncompleteSubtasks: Boolean = false,
+    ): RoutinifyDatabase {
+        val occurrence = database.occurrences.firstOrNull { it.id == occurrenceId }
+            ?: throw IllegalArgumentException("Occurrence was not found.")
+        require(!occurrence.status.isTerminalForManualAction()) { "Occurrence is already resolved." }
+        require(allowIncompleteSubtasks || allRequiredSubtasksFinished(occurrence.subtasks)) {
+            "Complete, skip, miss, or dismiss every required subtask first."
+        }
+        return applyOccurrenceTerminalStatus(database, occurrence, ItemStatus.DISMISSED, at)
     }
 
     fun reopenTask(
@@ -693,7 +761,11 @@ object RoutinifyEngine {
     ): StatisticsSummary {
         val records = database.completionRecords
         val totalCompleted =
-            records.count { it.status == ItemStatus.DONE || it.status == ItemStatus.DONE_LATE }
+            records.count {
+                it.status == ItemStatus.DONE ||
+                        it.status == ItemStatus.DONE_LATE ||
+                        it.status == ItemStatus.DONE_PARTIALLY
+            }
         val doneLate = records.count { it.status == ItemStatus.DONE_LATE }
         val doneOnTime = records.count { it.status == ItemStatus.DONE }
         val totalMissed =
@@ -712,7 +784,11 @@ object RoutinifyEngine {
         val failureRate =
             if (denominator == 0) 0.0 else (totalMissed.toDouble() / denominator.toDouble()) * 100.0
         val history = records
-            .filter { it.status == ItemStatus.DONE || it.status == ItemStatus.DONE_LATE }
+            .filter {
+                it.status == ItemStatus.DONE ||
+                        it.status == ItemStatus.DONE_LATE ||
+                        it.status == ItemStatus.DONE_PARTIALLY
+            }
             .groupingBy { formatDate(it.completedAtEpochMillis, zoneId) }
             .eachCount()
             .toSortedMap()
@@ -1041,6 +1117,195 @@ object RoutinifyEngine {
         subtasks.flatten().all { subtask ->
             !subtask.required || subtask.status != SubtaskStatus.PENDING
         }
+
+    private fun hasSkippedOrDismissedSubtask(subtasks: List<Subtask>): Boolean =
+        subtasks.flatten().any { subtask ->
+            subtask.status == SubtaskStatus.SKIPPED || subtask.status == SubtaskStatus.DISMISSED
+        }
+
+    private fun resolveCompletionStatus(
+        subtasks: List<Subtask>,
+        deadlineAtEpochMillis: Long?,
+        completedAtEpochMillis: Long,
+    ): ItemStatus {
+        if (hasSkippedOrDismissedSubtask(subtasks)) {
+            return ItemStatus.DONE_PARTIALLY
+        }
+        return if (deadlineAtEpochMillis != null && completedAtEpochMillis > deadlineAtEpochMillis) {
+            ItemStatus.DONE_LATE
+        } else {
+            ItemStatus.DONE
+        }
+    }
+
+    private fun applyTaskTerminalStatus(
+        database: RoutinifyDatabase,
+        task: TaskDefinition,
+        status: ItemStatus,
+        at: Long,
+    ): RoutinifyDatabase {
+        val deadline = deadlineAt(task.deadlinePolicy, task.scheduledAtEpochMillis)
+        val completion = CompletionRecord(
+            id = newId(),
+            itemId = task.id,
+            versionId = task.activeVersionId,
+            kind = ItemKind.TASK,
+            scheduledAtEpochMillis = task.scheduledAtEpochMillis,
+            deadlineAtEpochMillis = deadline,
+            missedAtEpochMillis = task.missedAtEpochMillis,
+            completedAtEpochMillis = at,
+            status = status,
+        )
+        val updated = task.copy(
+            status = status,
+            completedAtEpochMillis = at,
+            updatedAtEpochMillis = at,
+        )
+        return database.copy(
+            revision = database.revision + 1,
+            tasks = database.tasks.replace(task.id, updated) { it.id },
+            completionRecords = database.completionRecords + completion,
+            journalRecords = database.journalRecords + journal(
+                eventType = status.eventType(),
+                message = "Task '${task.name}' marked ${status.displayName()}.",
+                kind = ItemKind.TASK,
+                entityId = task.id,
+                versionId = task.activeVersionId,
+                at = at,
+            ),
+        )
+    }
+
+    private fun applyOccurrenceTerminalStatus(
+        database: RoutinifyDatabase,
+        occurrence: RoutineOccurrence,
+        status: ItemStatus,
+        at: Long,
+    ): RoutinifyDatabase {
+        val completion = CompletionRecord(
+            id = newId(),
+            itemId = occurrence.routineId,
+            versionId = occurrence.routineVersionId,
+            occurrenceId = occurrence.id,
+            kind = ItemKind.ROUTINE_OCCURRENCE,
+            scheduledAtEpochMillis = occurrence.scheduledAtEpochMillis,
+            deadlineAtEpochMillis = occurrence.deadlineAtEpochMillis,
+            missedAtEpochMillis = occurrence.missedAtEpochMillis,
+            completedAtEpochMillis = at,
+            status = status,
+        )
+        val updated = occurrence.copy(
+            status = status,
+            completedAtEpochMillis = at,
+        )
+        return database.copy(
+            revision = database.revision + 1,
+            occurrences = database.occurrences.replace(occurrence.id, updated) { it.id },
+            completionRecords = database.completionRecords + completion,
+            journalRecords = database.journalRecords + journal(
+                eventType = status.eventType(),
+                message = "Routine occurrence marked ${status.displayName()}.",
+                kind = ItemKind.ROUTINE_OCCURRENCE,
+                entityId = occurrence.routineId,
+                versionId = occurrence.routineVersionId,
+                occurrenceId = occurrence.id,
+                at = at,
+            ),
+        )
+    }
+
+    private fun autoResolveTaskAfterSubtaskChange(
+        database: RoutinifyDatabase,
+        previousTask: TaskDefinition,
+        updatedTask: TaskDefinition,
+        at: Long,
+    ): RoutinifyDatabase {
+        if (!updatedTask.status.isActiveForAutoResolution()) return database
+        if (!allRequiredSubtasksFinished(updatedTask.subtasks)) return database
+        if (previousTask.status.isCompletionTerminal()) return database
+        val status = resolveCompletionStatus(
+            subtasks = updatedTask.subtasks,
+            deadlineAtEpochMillis = deadlineAt(
+                updatedTask.deadlinePolicy,
+                updatedTask.scheduledAtEpochMillis,
+            ),
+            completedAtEpochMillis = at,
+        )
+        return applyTaskTerminalStatus(database, updatedTask, status, at)
+    }
+
+    private fun autoResolveOccurrenceAfterSubtaskChange(
+        database: RoutinifyDatabase,
+        previousOccurrence: RoutineOccurrence,
+        updatedOccurrence: RoutineOccurrence,
+        at: Long,
+    ): RoutinifyDatabase {
+        if (!updatedOccurrence.status.isActiveForAutoResolution()) return database
+        if (!allRequiredSubtasksFinished(updatedOccurrence.subtasks)) return database
+        if (previousOccurrence.status.isCompletionTerminal()) return database
+        val status = resolveCompletionStatus(
+            subtasks = updatedOccurrence.subtasks,
+            deadlineAtEpochMillis = updatedOccurrence.deadlineAtEpochMillis,
+            completedAtEpochMillis = at,
+        )
+        return applyOccurrenceTerminalStatus(database, updatedOccurrence, status, at)
+    }
+
+    private fun hardDeleteTask(
+        database: RoutinifyDatabase,
+        taskId: String,
+    ): RoutinifyDatabase {
+        require(canPermanentlyDeleteTask(database, taskId)) {
+            "Task has historical records and must be archived instead of erased."
+        }
+        require(database.tasks.any { it.id == taskId }) { "Task was not found." }
+        return database.copy(
+            revision = database.revision + 1,
+            tasks = database.tasks.filterNot { it.id == taskId },
+            taskVersions = database.taskVersions.filterNot { it.taskId == taskId },
+            journalRecords = database.journalRecords.filterNot {
+                it.entityId == taskId && it.kind == ItemKind.TASK
+            },
+        )
+    }
+
+    private fun hardDeleteRoutine(
+        database: RoutinifyDatabase,
+        routineId: String,
+    ): RoutinifyDatabase {
+        require(canPermanentlyDeleteRoutine(database, routineId)) {
+            "Routine has historical records and must be archived instead of erased."
+        }
+        require(database.routines.any { it.id == routineId }) { "Routine was not found." }
+        return database.copy(
+            revision = database.revision + 1,
+            routines = database.routines.filterNot { it.id == routineId },
+            routineVersions = database.routineVersions.filterNot { it.routineId == routineId },
+            journalRecords = database.journalRecords.filterNot {
+                it.entityId == routineId && (it.kind == ItemKind.ROUTINE || it.kind == ItemKind.ROUTINE_OCCURRENCE)
+            },
+        )
+    }
+
+    private fun ItemStatus.displayName(): String = name.lowercase().replace('_', ' ')
+
+    private fun ItemStatus.eventType(): String = when (this) {
+        ItemStatus.DONE_LATE -> "item marked done late"
+        ItemStatus.DISMISSED -> "item dismissed"
+        else -> "status changed"
+    }
+
+    private fun ItemStatus.isCompletionTerminal(): Boolean = this == ItemStatus.DONE ||
+            this == ItemStatus.DONE_LATE ||
+            this == ItemStatus.DONE_PARTIALLY
+
+    private fun ItemStatus.isTerminalForManualAction(): Boolean = isCompletionTerminal() ||
+            this == ItemStatus.DISMISSED ||
+            this == ItemStatus.DELETED ||
+            this == ItemStatus.ARCHIVED
+
+    private fun ItemStatus.isActiveForAutoResolution(): Boolean = this == ItemStatus.PENDING ||
+            this == ItemStatus.MISSED
 
     private fun subtaskJournal(
         status: SubtaskStatus,

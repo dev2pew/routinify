@@ -121,7 +121,7 @@ class RoutinifyAppViewModel(
         deadlineMinutesText: String,
     ) {
         mutate(UiMessage.Resource(R.string.message_routine_created)) { database ->
-            val created = RoutinifyEngine.createRoutine(
+            RoutinifyEngine.createRoutine(
                 database = database,
                 name = name,
                 description = description,
@@ -131,23 +131,6 @@ class RoutinifyAppViewModel(
                 deadlinePolicy = deadlineFromText(deadlineMinutesText),
                 notificationPolicy = notificationPolicy(database),
             )
-            val generated = RoutinifyEngine.generateOccurrences(
-                created,
-                RoutinifyEngine.todayStart(),
-                RoutinifyEngine.todayStart() + HORIZON_MS,
-            )
-            generated.routines.lastOrNull()?.let { routine ->
-                generated.occurrences
-                    .filter { it.routineId == routine.id }
-                    .forEach { occurrence ->
-                        notificationScheduler.scheduleOccurrence(
-                            occurrence = occurrence,
-                            routineName = routine.name,
-                            policy = routine.notificationPolicy,
-                        )
-                    }
-            }
-            generated
         }
     }
 
@@ -176,18 +159,13 @@ class RoutinifyAppViewModel(
         }
     }
 
-    fun generateNextMonthOccurrences() {
-        mutate(UiMessage.Resource(R.string.message_occurrences_generated)) { database ->
-            val today = RoutinifyEngine.todayStart()
-            val updated = RoutinifyEngine.generateOccurrences(database, today, today + HORIZON_MS)
-            notificationScheduler.rescheduleAll(updated)
-            updated
-        }
-    }
-
-    fun completeTask(taskId: String) {
+    fun completeTask(taskId: String, allowIncompleteSubtasks: Boolean = false) {
         mutate(UiMessage.Resource(R.string.message_task_status_updated)) { database ->
-            RoutinifyEngine.completeTask(database, taskId)
+            RoutinifyEngine.completeTask(
+                database = database,
+                taskId = taskId,
+                allowIncompleteSubtasks = allowIncompleteSubtasks,
+            )
         }
     }
 
@@ -197,15 +175,49 @@ class RoutinifyAppViewModel(
         }
     }
 
-    fun deleteTask(taskId: String) {
-        mutate(UiMessage.Resource(R.string.message_task_archived)) { database ->
-            RoutinifyEngine.softDeleteTask(database, taskId)
+    fun dismissTask(taskId: String, allowIncompleteSubtasks: Boolean = false) {
+        mutate(UiMessage.Resource(R.string.message_task_status_updated)) { database ->
+            RoutinifyEngine.dismissTask(
+                database = database,
+                taskId = taskId,
+                allowIncompleteSubtasks = allowIncompleteSubtasks,
+            )
         }
     }
 
-    fun completeOccurrence(occurrenceId: String) {
+    fun deleteTask(taskId: String, permanently: Boolean) {
+        mutate(
+            if (permanently) {
+                UiMessage.Resource(R.string.message_task_deleted)
+            } else {
+                UiMessage.Resource(R.string.message_task_archived)
+            },
+        ) { database ->
+            RoutinifyEngine.deleteTask(
+                database = database,
+                taskId = taskId,
+                permanently = permanently,
+            )
+        }
+    }
+
+    fun completeOccurrence(occurrenceId: String, allowIncompleteSubtasks: Boolean = false) {
         mutate(UiMessage.Resource(R.string.message_occurrence_status_updated)) { database ->
-            RoutinifyEngine.completeOccurrence(database, occurrenceId)
+            RoutinifyEngine.completeOccurrence(
+                database = database,
+                occurrenceId = occurrenceId,
+                allowIncompleteSubtasks = allowIncompleteSubtasks,
+            )
+        }
+    }
+
+    fun dismissOccurrence(occurrenceId: String, allowIncompleteSubtasks: Boolean = false) {
+        mutate(UiMessage.Resource(R.string.message_occurrence_status_updated)) { database ->
+            RoutinifyEngine.dismissOccurrence(
+                database = database,
+                occurrenceId = occurrenceId,
+                allowIncompleteSubtasks = allowIncompleteSubtasks,
+            )
         }
     }
 
@@ -227,16 +239,19 @@ class RoutinifyAppViewModel(
         }
     }
 
-    fun pauseRoutineForWeek(routineId: String) {
+    fun freezeRoutine(
+        routineId: String,
+        startAtEpochMillis: Long,
+        endAtEpochMillis: Long,
+        reason: String,
+    ) {
         mutate(UiMessage.Resource(R.string.message_routine_paused)) { database ->
-            val start = RoutinifyEngine.todayStart()
-            val end = start + WEEK_MS - 1L
             RoutinifyEngine.pauseRoutines(
-                database,
-                listOf(routineId),
-                start,
-                end,
-                "Temporary pause"
+                database = database,
+                routineIds = listOf(routineId),
+                startAtEpochMillis = startAtEpochMillis,
+                endAtEpochMillis = endAtEpochMillis,
+                reason = reason,
             )
         }
     }
@@ -244,6 +259,22 @@ class RoutinifyAppViewModel(
     fun resumeRoutine(routineId: String) {
         mutate(UiMessage.Resource(R.string.message_routine_resumed)) { database ->
             RoutinifyEngine.resumeRoutine(database, routineId)
+        }
+    }
+
+    fun deleteRoutine(routineId: String, permanently: Boolean) {
+        mutate(
+            if (permanently) {
+                UiMessage.Resource(R.string.message_routine_deleted)
+            } else {
+                UiMessage.Resource(R.string.message_routine_archived)
+            },
+        ) { database ->
+            RoutinifyEngine.deleteRoutine(
+                database = database,
+                routineId = routineId,
+                permanently = permanently,
+            )
         }
     }
 
@@ -354,10 +385,7 @@ class RoutinifyAppViewModel(
         viewModelScope.launch(ioDispatcher) {
             runCatching {
                 val loaded = repository.load()
-                val today = RoutinifyEngine.todayStart()
-                val generated =
-                    RoutinifyEngine.generateOccurrences(loaded, today, today + HORIZON_MS)
-                val updated = RoutinifyEngine.markMissedDueItems(generated)
+                val updated = prepareDatabase(loaded)
                 repository.save(updated)
                 updated
             }.onSuccess { database ->
@@ -374,9 +402,10 @@ class RoutinifyAppViewModel(
         block: (RoutinifyDatabase) -> RoutinifyDatabase,
     ) {
         viewModelScope.launch(ioDispatcher) {
-            runCatching { block(currentDatabase()) }
+            runCatching { prepareDatabase(block(currentDatabase())) }
                 .onSuccess { updated ->
                     repository.save(updated)
+                    notificationScheduler.rescheduleAll(updated)
                     _uiState.value = RoutinifyUiState.Content(updated)
                     if (successMessage != null) {
                         _messages.emit(successMessage)
@@ -417,9 +446,14 @@ class RoutinifyAppViewModel(
         .map(String::trim)
         .filter(String::isNotBlank)
 
+    private fun prepareDatabase(database: RoutinifyDatabase): RoutinifyDatabase {
+        val today = RoutinifyEngine.todayStart()
+        val generated = RoutinifyEngine.generateOccurrences(database, today, today + HORIZON_MS)
+        return RoutinifyEngine.markMissedDueItems(generated)
+    }
+
     companion object {
         private const val HORIZON_MS: Long = 30L * 24L * 60L * 60L * 1000L
-        private const val WEEK_MS: Long = 7L * 24L * 60L * 60L * 1000L
 
         fun factory(applicationContext: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {

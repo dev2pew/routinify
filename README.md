@@ -31,6 +31,10 @@ Routinify is a Kotlin Android app for one-time tasks, flexible recurring routine
 - Dashboard cards can be hidden or restored from the top-right overflow menu, and the selection persists across restarts;
 - Settings owns theme controls, help access, dynamic color, and backup/export actions;
 - Routine cards expose the current actionable occurrence directly, so subtask status changes do not require opening occurrences first;
+- Routine occurrences are generated automatically inside the app flow, stay deduplicated, and no longer rely on a visible manual generate action;
+- Task and routine cards now use compact icon-first actions with item-specific history, properties, version history, dismiss, archive, and safe hard-delete flows;
+- Parent tasks and routine occurrences auto-resolve to `done`, `done late`, or `done partially` when the last required subtask is resolved;
+- Routine freeze uses a reusable date-range dialog instead of a fixed `Pause 7d` action;
 - Routine occurrences open from each routine card, default to oldest-first ordering, support a reversible sort action, and scroll to today when possible;
 - Subtask chips open an action menu on tap and reset back to pending on long press when a status needs to be undone;
 - The statistics screen now includes a status ring, recent completion bars, and a monthly heatmap in addition to the journal and version history;

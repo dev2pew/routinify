@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -94,19 +95,23 @@ class RoutinifyComposeUiTest {
                 TasksScreen(
                     database = RoutinifyDatabase(tasks = listOf(task)),
                     onEdit = {},
-                    onComplete = {},
+                    onComplete = { _, _ -> },
+                    onDismiss = { _, _ -> },
                     onReopen = {},
-                    onDelete = {},
+                    onDelete = { _, _ -> },
                     onSubtask = { _, _, _ -> },
                 )
             }
         }
 
         composeRule.onNodeWithText("Laundry").assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_complete))
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_complete))
             .assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_edit)).assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_archive)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_edit))
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            resources.getString(R.string.action_delete_permanently),
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -137,7 +142,7 @@ class RoutinifyComposeUiTest {
             }
         }
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_reopen))
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.action_reopen))
             .performClick()
 
         composeRule.runOnIdle {
@@ -162,19 +167,21 @@ class RoutinifyComposeUiTest {
                     onOpenBatterySettings = {},
                     onRequestIgnoreBatteryOptimization = {},
                     onOpenDndSettings = { true },
-                    onGenerateNextMonthOccurrences = {},
-                    onCompleteTask = {},
-                    onCompleteOccurrence = {},
+                    onCompleteTask = { _, _ -> },
+                    onDismissTask = { _, _ -> },
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
                     onReopenTask = {},
-                    onArchiveTask = {},
+                    onDeleteTask = { _, _ -> },
                     onMarkTaskSubtask = { _, _, _ -> },
                     onEditTaskRequest = { _, _, _, _, _, _ -> },
                     onCreateTaskRequest = { _, _, _, _, _ -> },
                     onEditRoutineRequest = { _, _, _, _, _, _, _ -> },
                     onCreateRoutineRequest = { _, _, _, _, _, _ -> },
                     onMarkOccurrenceSubtask = { _, _, _ -> },
-                    onPauseRoutine = {},
+                    onFreezeRoutine = { _, _, _, _ -> },
                     onResumeRoutine = {},
+                    onDeleteRoutine = { _, _ -> },
                     onQuietHoursToggle = {},
                     onUpdateDashboardVisibleCards = { cards ->
                         database = database.copy(
@@ -238,13 +245,15 @@ class RoutinifyComposeUiTest {
                 RoutinesScreen(
                     database = database,
                     onEdit = {},
-                    onCompleteOccurrence = {},
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
                     onSubtask = { ownerId, _, status ->
                         capturedOwnerId = ownerId
                         capturedStatus = status
                     },
-                    onPause = {},
+                    onFreeze = { _, _, _, _ -> },
                     onResume = {},
+                    onDeleteRoutine = { _, _ -> },
                 )
             }
         }
@@ -292,9 +301,10 @@ class RoutinifyComposeUiTest {
                 TasksScreen(
                     database = marked,
                     onEdit = {},
-                    onComplete = {},
+                    onComplete = { _, _ -> },
+                    onDismiss = { _, _ -> },
                     onReopen = {},
-                    onDelete = {},
+                    onDelete = { _, _ -> },
                     onSubtask = { _, _, status -> capturedStatus = status },
                 )
             }
@@ -321,15 +331,18 @@ class RoutinifyComposeUiTest {
                 RoutinesScreen(
                     database = database,
                     onEdit = {},
-                    onCompleteOccurrence = {},
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
                     onSubtask = { _, _, _ -> },
-                    onPause = {},
+                    onFreeze = { _, _, _, _ -> },
                     onResume = {},
+                    onDeleteRoutine = { _, _ -> },
                 )
             }
         }
 
-        composeRule.onNodeWithText(resources.getString(R.string.action_occurrences)).performClick()
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_occurrences))
+            .performClick()
 
         val oldestTop = composeRule.onNodeWithText(oldest).fetchSemanticsNode().boundsInRoot.top
         val newestTop = composeRule.onNodeWithText(newest).fetchSemanticsNode().boundsInRoot.top
@@ -359,15 +372,17 @@ class RoutinifyComposeUiTest {
                 RoutinesScreen(
                     database = database,
                     onEdit = {},
-                    onCompleteOccurrence = {},
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
                     onSubtask = { _, _, _ -> },
-                    onPause = {},
+                    onFreeze = { _, _, _, _ -> },
                     onResume = {},
+                    onDeleteRoutine = { _, _ -> },
                 )
             }
         }
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_occurrences))
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.action_occurrences))
             .performClick()
         composeRule.onNodeWithText(todayLabel).assertIsDisplayed()
     }
@@ -399,9 +414,10 @@ class RoutinifyComposeUiTest {
                 TasksScreen(
                     database = database,
                     onEdit = {},
-                    onComplete = {},
+                    onComplete = { _, _ -> },
+                    onDismiss = { _, _ -> },
                     onReopen = {},
-                    onDelete = {},
+                    onDelete = { _, _ -> },
                     onSubtask = { _, _, _ -> },
                 )
             }
@@ -409,7 +425,7 @@ class RoutinifyComposeUiTest {
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_today_tasks))
             .assertIsDisplayed()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_other_tasks))
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_upcoming_tasks))
             .assertIsDisplayed()
 
         val todayTop =
@@ -454,19 +470,20 @@ class RoutinifyComposeUiTest {
                 RoutinesScreen(
                     database = database,
                     onEdit = {},
-                    onCompleteOccurrence = {},
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
                     onSubtask = { _, _, _ -> },
-                    onPause = {},
+                    onFreeze = { _, _, _, _ -> },
                     onResume = {},
+                    onDeleteRoutine = { _, _ -> },
                 )
             }
         }
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_today_routines))
             .assertIsDisplayed()
-        composeRule.onNodeWithText(
-            composeRule.activity.getString(R.string.section_routine_definitions),
-        ).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_upcoming_routines))
+            .assertIsDisplayed()
 
         val todayTop =
             composeRule.onNodeWithText("Today routine").fetchSemanticsNode().boundsInRoot.top
@@ -491,19 +508,21 @@ class RoutinifyComposeUiTest {
                     onOpenBatterySettings = {},
                     onRequestIgnoreBatteryOptimization = {},
                     onOpenDndSettings = { true },
-                    onGenerateNextMonthOccurrences = {},
-                    onCompleteTask = {},
-                    onCompleteOccurrence = {},
+                    onCompleteTask = { _, _ -> },
+                    onDismissTask = { _, _ -> },
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
                     onReopenTask = {},
-                    onArchiveTask = {},
+                    onDeleteTask = { _, _ -> },
                     onMarkTaskSubtask = { _, _, _ -> },
                     onEditTaskRequest = { _, _, _, _, _, _ -> },
                     onCreateTaskRequest = { _, _, _, _, _ -> },
                     onEditRoutineRequest = { _, _, _, _, _, _, _ -> },
                     onCreateRoutineRequest = { _, _, _, _, _, _ -> },
                     onMarkOccurrenceSubtask = { _, _, _ -> },
-                    onPauseRoutine = {},
+                    onFreezeRoutine = { _, _, _, _ -> },
                     onResumeRoutine = {},
+                    onDeleteRoutine = { _, _ -> },
                     onQuietHoursToggle = {},
                     onUpdateDashboardVisibleCards = {},
                     onResetDashboardVisibleCards = {},
@@ -521,14 +540,16 @@ class RoutinifyComposeUiTest {
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_tasks)).performClick()
         composeRule.onNodeWithText("Laundry").assertIsDisplayed()
-        composeRule.onNodeWithText(resources.getString(R.string.action_archive)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            resources.getString(R.string.action_delete_permanently),
+        ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(resources.getString(R.string.action_new_task))
             .assertIsDisplayed()
 
         composeRule.onNodeWithText(resources.getString(R.string.nav_routines)).performClick()
         composeRule.onNodeWithText("Morning run").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_generate))
-            .assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(resources.getString(R.string.action_generate))
+            .assertCountEquals(0)
         composeRule.onNodeWithContentDescription(resources.getString(R.string.action_new_routine))
             .assertIsDisplayed()
 
@@ -548,6 +569,125 @@ class RoutinifyComposeUiTest {
             .assertIsDisplayed()
         composeRule.onAllNodesWithText(resources.getString(R.string.action_add))
             .assertCountEquals(0)
+    }
+
+    @Test
+    fun taskOverflowOpensHistoryPropertiesAndVersionsDialogs() {
+        val database = seededDatabase()
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                TasksScreen(
+                    database = database,
+                    onEdit = {},
+                    onComplete = { _, _ -> },
+                    onDismiss = { _, _ -> },
+                    onReopen = {},
+                    onDelete = { _, _ -> },
+                    onSubtask = { _, _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_more))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_history)).performClick()
+        composeRule.onNodeWithText(
+            resources.getString(R.string.dialog_task_history_title, "Laundry"),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_close)).performClick()
+
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_more))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_properties)).performClick()
+        composeRule.onNodeWithText(
+            resources.getString(R.string.dialog_task_properties_title, "Laundry"),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_close)).performClick()
+
+        composeRule.onNodeWithContentDescription(resources.getString(R.string.action_more))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_version_history))
+            .performClick()
+        composeRule.onNodeWithText(
+            resources.getString(R.string.dialog_task_versions_title, "Laundry"),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun incompleteTaskManualCompleteShowsConfirmationDialog() {
+        val task = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Laundry",
+            description = "",
+            scheduledAtEpochMillis = System.currentTimeMillis() + 60_000,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("Fold towels")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                TasksScreen(
+                    database = task,
+                    onEdit = {},
+                    onComplete = { _, _ -> },
+                    onDismiss = { _, _ -> },
+                    onReopen = {},
+                    onDelete = { _, _ -> },
+                    onSubtask = { _, _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(
+            composeRule.activity.getString(R.string.action_complete),
+        ).performClick()
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(R.string.dialog_confirm_incomplete_title),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun freezeActionOpensDialogAndSavesRange() {
+        val database = seededDatabase()
+        var capturedRoutineId: String? = null
+        var capturedStart: Long? = null
+        var capturedEnd: Long? = null
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                RoutinesScreen(
+                    database = database,
+                    onEdit = {},
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
+                    onSubtask = { _, _, _ -> },
+                    onFreeze = { routineId, startAt, endAt, _ ->
+                        capturedRoutineId = routineId
+                        capturedStart = startAt
+                        capturedEnd = endAt
+                    },
+                    onResume = {},
+                    onDeleteRoutine = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(
+            composeRule.activity.getString(R.string.action_freeze),
+        ).performClick()
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(R.string.dialog_freeze_routine_title),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_save))
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(database.routines.single().id, capturedRoutineId)
+            assertTrue((capturedEnd ?: 0L) >= (capturedStart ?: Long.MAX_VALUE))
+        }
     }
 
     private fun seededDatabase(): RoutinifyDatabase {

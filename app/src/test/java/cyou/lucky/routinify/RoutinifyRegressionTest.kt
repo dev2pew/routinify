@@ -187,11 +187,7 @@ class RoutinifyRegressionTest {
             SubtaskStatus.DONE,
             isOccurrence = true
         )
-        val completed = RoutinifyEngine.completeOccurrence(
-            marked,
-            firstOccurrence.id,
-            firstOccurrence.scheduledAtEpochMillis
-        )
+        val completed = marked
 
         val edited = RoutinifyEngine.editRoutine(
             database = completed,
@@ -326,10 +322,8 @@ class RoutinifyRegressionTest {
             SubtaskStatus.SKIPPED,
             isOccurrence = false
         )
-        val completed =
-            RoutinifyEngine.completeTask(resolved, resolved.tasks.single().id, scheduled)
-
-        assertEquals(ItemStatus.DONE, completed.tasks.single().status)
+        assertEquals(ItemStatus.DONE_PARTIALLY, resolved.tasks.single().status)
+        assertEquals(ItemStatus.DONE_PARTIALLY, resolved.completionRecords.single().status)
     }
 
     @Test

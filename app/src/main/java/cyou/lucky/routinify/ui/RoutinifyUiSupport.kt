@@ -37,12 +37,24 @@ internal data class StatusDistributionSegment(
 
 internal data class DefaultTaskSections(
     val today: List<TaskDefinition>,
-    val other: List<TaskDefinition>,
+    val upcoming: List<TaskDefinition>,
+    val completed: List<TaskDefinition>,
+    val dismissed: List<TaskDefinition>,
+    val archived: List<TaskDefinition>,
+)
+
+internal data class RoutineListEntry(
+    val routine: RoutineDefinition,
+    val currentOccurrence: RoutineOccurrence?,
 )
 
 internal data class DefaultRoutineSections(
-    val today: List<RoutineDefinition>,
-    val other: List<RoutineDefinition>,
+    val today: List<RoutineListEntry>,
+    val upcoming: List<RoutineListEntry>,
+    val completed: List<RoutineListEntry>,
+    val dismissed: List<RoutineListEntry>,
+    val frozen: List<RoutineListEntry>,
+    val archived: List<RoutineListEntry>,
 )
 
 private val dndSettingsActionOrder = listOf(
@@ -110,11 +122,32 @@ internal fun splitTasksForDefaultView(
 ): DefaultTaskSections {
     val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
     val visibleTasks = tasks
-        .filter { it.status != ItemStatus.DELETED }
         .sortedBy { it.scheduledAtEpochMillis }
+    val activeToday = visibleTasks.filter { task ->
+        task.status in listOf(ItemStatus.PENDING, ItemStatus.MISSED) &&
+                task.scheduledAtEpochMillis.toLocalDate(zoneId) <= today
+    }
+    val upcoming = visibleTasks.filter { task ->
+        task.status == ItemStatus.PENDING &&
+                task.scheduledAtEpochMillis.toLocalDate(zoneId).isAfter(today)
+    }
+    val completed = visibleTasks.filter { task ->
+        task.status in listOf(
+            ItemStatus.DONE,
+            ItemStatus.DONE_LATE,
+            ItemStatus.DONE_PARTIALLY,
+        )
+    }
+    val dismissed = visibleTasks.filter { it.status == ItemStatus.DISMISSED }
+    val archived = visibleTasks.filter {
+        it.status == ItemStatus.ARCHIVED || it.status == ItemStatus.DELETED
+    }
     return DefaultTaskSections(
-        today = visibleTasks.filter { it.scheduledAtEpochMillis.toLocalDate(zoneId) == today },
-        other = visibleTasks.filter { it.scheduledAtEpochMillis.toLocalDate(zoneId) != today },
+        today = activeToday,
+        upcoming = upcoming,
+        completed = completed,
+        dismissed = dismissed,
+        archived = archived,
     )
 }
 
@@ -125,28 +158,58 @@ internal fun splitRoutinesForDefaultView(
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): DefaultRoutineSections {
     val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
-    val sortedRoutines = routines.sortedBy { routine ->
-        selectCurrentRoutineOccurrence(
-            occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
-            now = now,
-            zoneId = zoneId,
-        )?.scheduledAtEpochMillis ?: routine.startAtEpochMillis
+    val sortedEntries = routines.map { routine ->
+        RoutineListEntry(
+            routine = routine,
+            currentOccurrence = surfaceRoutineOccurrence(
+                occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
+                now = now,
+                zoneId = zoneId,
+            ),
+        )
+    }.sortedBy { entry ->
+        entry.currentOccurrence?.scheduledAtEpochMillis ?: entry.routine.startAtEpochMillis
+    }
+    val todayEntries = sortedEntries.filter { entry ->
+        val occurrence = entry.currentOccurrence
+        !entry.routine.paused &&
+                entry.routine.status !in listOf(ItemStatus.ARCHIVED, ItemStatus.DELETED) &&
+                occurrence?.status in listOf(ItemStatus.PENDING, ItemStatus.MISSED) &&
+                occurrence?.scheduledAtEpochMillis?.toLocalDate(zoneId) == today
+    }
+    val upcomingEntries = sortedEntries.filter { entry ->
+        val occurrence = entry.currentOccurrence
+        !entry.routine.paused &&
+                entry.routine.status !in listOf(ItemStatus.ARCHIVED, ItemStatus.DELETED) &&
+                entry !in todayEntries &&
+                (
+                    occurrence == null ||
+                            (occurrence.status == ItemStatus.PENDING &&
+                                    occurrence.scheduledAtEpochMillis.toLocalDate(zoneId)
+                                        .isAfter(today))
+                    )
+    }
+    val completedEntries = sortedEntries.filter { entry ->
+        entry.currentOccurrence?.status in listOf(
+            ItemStatus.DONE,
+            ItemStatus.DONE_LATE,
+            ItemStatus.DONE_PARTIALLY,
+        )
+    }
+    val dismissedEntries = sortedEntries.filter {
+        it.currentOccurrence?.status == ItemStatus.DISMISSED
+    }
+    val frozenEntries = sortedEntries.filter { it.routine.paused }
+    val archivedEntries = sortedEntries.filter {
+        it.routine.status == ItemStatus.ARCHIVED || it.routine.status == ItemStatus.DELETED
     }
     return DefaultRoutineSections(
-        today = sortedRoutines.filter { routine ->
-            selectCurrentRoutineOccurrence(
-                occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
-                now = now,
-                zoneId = zoneId,
-            )?.scheduledAtEpochMillis?.toLocalDate(zoneId) == today
-        },
-        other = sortedRoutines.filter { routine ->
-            selectCurrentRoutineOccurrence(
-                occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
-                now = now,
-                zoneId = zoneId,
-            )?.scheduledAtEpochMillis?.toLocalDate(zoneId) != today
-        },
+        today = todayEntries,
+        upcoming = upcomingEntries,
+        completed = completedEntries,
+        dismissed = dismissedEntries,
+        frozen = frozenEntries,
+        archived = archivedEntries,
     )
 }
 
@@ -228,3 +291,13 @@ internal fun dayOfWeekLabelResId(dayValue: Int): Int = when (dayValue) {
 
 private fun Long.toLocalDate(zoneId: ZoneId): LocalDate =
     Instant.ofEpochMilli(this).atZone(zoneId).toLocalDate()
+
+private fun surfaceRoutineOccurrence(
+    occurrences: List<RoutineOccurrence>,
+    now: Long,
+    zoneId: ZoneId,
+): RoutineOccurrence? = selectCurrentRoutineOccurrence(
+    occurrences = occurrences,
+    now = now,
+    zoneId = zoneId,
+) ?: occurrences.maxByOrNull { it.scheduledAtEpochMillis }

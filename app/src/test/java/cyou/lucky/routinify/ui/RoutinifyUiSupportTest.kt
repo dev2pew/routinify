@@ -78,13 +78,15 @@ class RoutinifyUiSupportTest {
     }
 
     @Test
-    fun splitTasksForDefaultViewPlacesTodayItemsFirstAndFiltersDeleted() {
+    fun splitTasksForDefaultViewGroupsActiveAndTerminalTasks() {
         val now = epoch("2026-05-09T12:00:00Z")
         val sections = splitTasksForDefaultView(
             tasks = listOf(
                 task("yesterday", "2026-05-08T09:00:00Z"),
                 task("today-early", "2026-05-09T08:00:00Z"),
                 task("today-late", "2026-05-09T18:00:00Z"),
+                task("done", "2026-05-09T11:00:00Z", status = ItemStatus.DONE_PARTIALLY),
+                task("dismissed", "2026-05-09T12:00:00Z", status = ItemStatus.DISMISSED),
                 task("deleted", "2026-05-09T10:00:00Z", status = ItemStatus.DELETED),
                 task("tomorrow", "2026-05-10T09:00:00Z"),
             ),
@@ -92,19 +94,23 @@ class RoutinifyUiSupportTest {
             zoneId = zoneId,
         )
 
-        assertEquals(listOf("today-early", "today-late"), sections.today.map { it.id })
-        assertEquals(listOf("yesterday", "tomorrow"), sections.other.map { it.id })
+        assertEquals(listOf("yesterday", "today-early", "today-late"), sections.today.map { it.id })
+        assertEquals(listOf("tomorrow"), sections.upcoming.map { it.id })
+        assertEquals(listOf("done"), sections.completed.map { it.id })
+        assertEquals(listOf("dismissed"), sections.dismissed.map { it.id })
+        assertEquals(listOf("deleted"), sections.archived.map { it.id })
     }
 
     @Test
-    fun splitRoutinesForDefaultViewPlacesTodayActionableRoutinesFirst() {
+    fun splitRoutinesForDefaultViewGroupsTodayFutureAndFrozenRoutines() {
         val now = epoch("2026-05-09T12:00:00Z")
         val todayRoutine = routine("today", "2026-05-01T07:00:00Z")
         val futureRoutine = routine("future", "2026-05-01T08:00:00Z")
-        val quietRoutine = routine("quiet", "2026-05-11T09:00:00Z")
+        val quietRoutine = routine("quiet", "2026-05-11T09:00:00Z", paused = true)
+        val completedRoutine = routine("completed", "2026-05-01T10:00:00Z")
 
         val sections = splitRoutinesForDefaultView(
-            routines = listOf(futureRoutine, quietRoutine, todayRoutine),
+            routines = listOf(futureRoutine, quietRoutine, todayRoutine, completedRoutine),
             occurrencesByRoutineId = mapOf(
                 todayRoutine.id to listOf(
                     occurrence(
@@ -120,13 +126,23 @@ class RoutinifyUiSupportTest {
                         routineId = futureRoutine.id,
                     ),
                 ),
+                completedRoutine.id to listOf(
+                    occurrence(
+                        id = "completed-occurrence",
+                        scheduledAt = "2026-05-08T08:00:00Z",
+                        routineId = completedRoutine.id,
+                        status = ItemStatus.DONE,
+                    ),
+                ),
             ),
             now = now,
             zoneId = zoneId,
         )
 
-        assertEquals(listOf("today"), sections.today.map { it.id })
-        assertEquals(listOf("future", "quiet"), sections.other.map { it.id })
+        assertEquals(listOf("today"), sections.today.map { it.routine.id })
+        assertEquals(listOf("future"), sections.upcoming.map { it.routine.id })
+        assertEquals(listOf("completed"), sections.completed.map { it.routine.id })
+        assertEquals(listOf("quiet"), sections.frozen.map { it.routine.id })
     }
 
     @Test
@@ -211,6 +227,7 @@ class RoutinifyUiSupportTest {
     private fun routine(
         id: String,
         startAt: String,
+        paused: Boolean = false,
     ): RoutineDefinition = RoutineDefinition(
         id = id,
         activeVersionId = "routine-version-$id",
@@ -218,6 +235,7 @@ class RoutinifyUiSupportTest {
         recurrenceRule = RecurrenceRule(),
         startAtEpochMillis = epoch(startAt),
         subtasks = emptyList(),
+        paused = paused,
         createdAtEpochMillis = epoch(startAt),
         updatedAtEpochMillis = epoch(startAt),
     )

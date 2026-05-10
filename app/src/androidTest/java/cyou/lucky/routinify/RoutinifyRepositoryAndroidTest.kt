@@ -142,6 +142,35 @@ class RoutinifyRepositoryAndroidTest {
         )
     }
 
+    @Test
+    fun freezePeriodsPersistAcrossSaveAndLoad() = runBlocking {
+        val start = System.currentTimeMillis() + 60_000
+        val routineDatabase = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(),
+            name = "Stretch",
+            description = "",
+            recurrenceRule = cyou.lucky.routinify.domain.RecurrenceRule(),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("Warm up")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val frozen = RoutinifyEngine.pauseRoutines(
+            database = routineDatabase,
+            routineIds = listOf(routineDatabase.routines.single().id),
+            startAtEpochMillis = start,
+            endAtEpochMillis = start + 2 * 24L * 60L * 60L * 1000L,
+            reason = "Trip",
+        )
+
+        repository.save(frozen)
+        val loaded = repository.load()
+
+        assertEquals(1, loaded.pausePeriods.size)
+        assertEquals("Trip", loaded.pausePeriods.single().reason)
+        assertTrue(loaded.routines.single().paused)
+    }
+
     private fun cleanupFiles() {
         listOf(
             "routinify-data.bin",
