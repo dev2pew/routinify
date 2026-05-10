@@ -1,4 +1,6 @@
-# ANDROID AGENT GUIDE
+# AGENTS
+
+Agent-specific rules guidebook for this Android, Kotlin, Jetpack Compose project.
 
 ## SCOPE
 
@@ -178,25 +180,25 @@
 
 ## REFERENCE MAP
 
-- Android architecture: https://developer.android.com/topic/architecture
-- Architecture recommendations: https://developer.android.com/topic/architecture/recommendations
-- UI layer: https://developer.android.com/topic/architecture/ui-layer
-- Data layer: https://developer.android.com/topic/architecture/data-layer
-- Domain layer: https://developer.android.com/topic/architecture/domain-layer
-- ViewModel: https://developer.android.com/topic/libraries/architecture/viewmodel
-- Jetpack Compose: https://developer.android.com/develop/ui/compose
-- Compose state hoisting: https://developer.android.com/develop/ui/compose/state-hoisting
-- Compose side effects: https://developer.android.com/develop/ui/compose/side-effects
-- Compose performance: https://developer.android.com/develop/ui/compose/performance/bestpractices
-- Compose lazy lists: https://developer.android.com/develop/ui/compose/lists
-- Compose accessibility semantics: https://developer.android.com/develop/ui/compose/accessibility/semantics
-- Compose testing: https://developer.android.com/develop/ui/compose/testing
-- Compose resources: https://developer.android.com/develop/ui/compose/resources
-- Localization: https://developer.android.com/guide/topics/resources/localization
-- DataStore: https://developer.android.com/topic/libraries/architecture/datastore
-- Offline-first data: https://developer.android.com/topic/architecture/data-layer/offline-first
-- WorkManager: https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work
-- Alarms: https://developer.android.com/develop/background-work/services/alarms
-- Notification permission: https://developer.android.com/develop/ui/compose/notifications/notification-permission
-- Backup best practices: https://developer.android.com/privacy-and-security/risks/backup-best-practices
-- Auto Backup: https://developer.android.com/identity/data/autobackup
+- Android architecture: <https://developer.android.com/topic/architecture>;
+- Architecture recommendations: <https://developer.android.com/topic/architecture/recommendations>;
+- UI layer: <https://developer.android.com/topic/architecture/ui-layer>;
+- Data layer: <https://developer.android.com/topic/architecture/data-layer>;
+- Domain layer: <https://developer.android.com/topic/architecture/domain-layer>;
+- ViewModel: <https://developer.android.com/topic/libraries/architecture/viewmodel>;
+- Jetpack Compose: <https://developer.android.com/develop/ui/compose>;
+- Compose state hoisting: <https://developer.android.com/develop/ui/compose/state-hoisting>;
+- Compose side effects: <https://developer.android.com/develop/ui/compose/side-effects>;
+- Compose performance: <https://developer.android.com/develop/ui/compose/performance/bestpractices>;
+- Compose lazy lists: <https://developer.android.com/develop/ui/compose/lists>;
+- Compose accessibility semantics: <https://developer.android.com/develop/ui/compose/accessibility/semantics>;
+- Compose testing: <https://developer.android.com/develop/ui/compose/testing>;
+- Compose resources: <https://developer.android.com/develop/ui/compose/resources>;
+- Localization: <https://developer.android.com/guide/topics/resources/localization>;
+- DataStore: <https://developer.android.com/topic/libraries/architecture/datastore>;
+- Offline-first data: <https://developer.android.com/topic/architecture/data-layer/offline-first>;
+- WorkManager: <https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work>;
+- Alarms: <https://developer.android.com/develop/background-work/services/alarms>;
+- Notification permission: <https://developer.android.com/develop/ui/compose/notifications/notification-permission>;
+- Backup best practices: <https://developer.android.com/privacy-and-security/risks/backup-best-practices>;
+- Auto Backup: <https://developer.android.com/identity/data/autobackup>.
