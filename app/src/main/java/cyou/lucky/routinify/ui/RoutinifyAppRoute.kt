@@ -382,10 +382,8 @@ fun RoutinifyAppContent(
                                         }
                                     }
                                 },
-                                onQuietHoursToggle = onQuietHoursToggle,
                                 onThemeModeChange = onThemeModeChange,
                                 onDynamicColorChange = onDynamicColorChange,
-                                onCreateBackup = onCreateBackup,
                                 onExportBackup = {
                                     createBackupLauncher.launch("routinify-backup-${System.currentTimeMillis()}.json")
                                 },
@@ -420,8 +418,7 @@ fun RoutinifyAppContent(
                 showBatteryDialog = false
                 onRequestIgnoreBatteryOptimization()
             },
-            onDecline = { showBatteryDialog = false },
-            onDoNotShowAgain = {
+            onDecline = {
                 showBatteryDialog = false
                 onSuppressBatteryPrompt()
             },

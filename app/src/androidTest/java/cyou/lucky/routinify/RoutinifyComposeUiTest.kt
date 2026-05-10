@@ -32,6 +32,7 @@ import cyou.lucky.routinify.ui.DashboardScreen
 import cyou.lucky.routinify.ui.OnboardingScreen
 import cyou.lucky.routinify.ui.RoutinesScreen
 import cyou.lucky.routinify.ui.RoutinifyAppContent
+import cyou.lucky.routinify.ui.StatisticsScreen
 import cyou.lucky.routinify.ui.TasksScreen
 import cyou.lucky.routinify.ui.formatDisplayDateTime
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
@@ -558,6 +559,12 @@ class RoutinifyComposeUiTest {
             .assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.settings_backup_title))
             .assertIsDisplayed()
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_save_internal_backup))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_enable_quiet_hours))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_disable_quiet_hours))
+            .assertCountEquals(0)
         composeRule.onNodeWithText(resources.getString(R.string.action_export_backup))
             .assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.action_open_help)).performClick()
@@ -569,6 +576,95 @@ class RoutinifyComposeUiTest {
             .assertIsDisplayed()
         composeRule.onAllNodesWithText(resources.getString(R.string.action_add))
             .assertCountEquals(0)
+    }
+
+    @Test
+    fun batteryDialogDeclineSuppressesFuturePrompt() {
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            var database by remember {
+                mutableStateOf(
+                    RoutinifyDatabase(
+                        userSettings = UserSettings(
+                            onboardingCompleted = true,
+                            batteryPromptSuppressed = false,
+                        ),
+                    ),
+                )
+            }
+
+            RoutinifyTheme {
+                RoutinifyAppContent(
+                    database = database,
+                    batteryCard = BatteryOptimizationCard.YELLOW,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onCompleteOnboarding = {},
+                    onSuppressBatteryPrompt = {
+                        database = database.copy(
+                            userSettings = database.userSettings.copy(
+                                batteryPromptSuppressed = true,
+                            ),
+                        )
+                    },
+                    onOpenBatterySettings = {},
+                    onRequestIgnoreBatteryOptimization = {},
+                    onOpenDndSettings = { true },
+                    onCompleteTask = { _, _ -> },
+                    onDismissTask = { _, _ -> },
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
+                    onReopenTask = {},
+                    onDeleteTask = { _, _ -> },
+                    onMarkTaskSubtask = { _, _, _ -> },
+                    onEditTaskRequest = { _, _, _, _, _, _ -> },
+                    onCreateTaskRequest = { _, _, _, _, _ -> },
+                    onEditRoutineRequest = { _, _, _, _, _, _, _ -> },
+                    onCreateRoutineRequest = { _, _, _, _, _, _ -> },
+                    onMarkOccurrenceSubtask = { _, _, _ -> },
+                    onFreezeRoutine = { _, _, _, _ -> },
+                    onResumeRoutine = {},
+                    onDeleteRoutine = { _, _ -> },
+                    onQuietHoursToggle = {},
+                    onUpdateDashboardVisibleCards = {},
+                    onResetDashboardVisibleCards = {},
+                    onThemeModeChange = {},
+                    onDynamicColorChange = {},
+                    onCreateBackup = {},
+                    onExportBackup = {},
+                    onImportBackup = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(resources.getString(R.string.dialog_battery_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_decline)).performClick()
+        composeRule.onAllNodesWithText(resources.getString(R.string.dialog_battery_title))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun statisticsScreenOmitsDashboardSummaryCardsAndPlacesJournalLast() {
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                StatisticsScreen(database = seededDatabase())
+            }
+        }
+
+        composeRule.onAllNodesWithText(resources.getString(R.string.summary_completed))
+            .assertCountEquals(0)
+
+        val routineVersionsTop = composeRule.onNodeWithText(
+            resources.getString(R.string.section_routine_versions),
+        ).fetchSemanticsNode().boundsInRoot.top
+        val journalTop = composeRule.onNodeWithText(
+            resources.getString(R.string.section_journal_log),
+        ).fetchSemanticsNode().boundsInRoot.top
+
+        assertTrue(journalTop > routineVersionsTop)
     }
 
     @Test

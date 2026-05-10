@@ -1455,7 +1455,6 @@ Rules:
 * TODO: finalize leap-day and short-month recurrence UX copy;
 * TODO: finalize backup restore mode: merge, replace, or both;
 * TODO: finalize DND permission/access policy;
-* TODO: finalize quiet-hours behavior;
 * TODO: finalize required first-release statistics visuals;
 * TODO: audit and add missing Compose previews;
 * TODO: define preview fixture conventions;

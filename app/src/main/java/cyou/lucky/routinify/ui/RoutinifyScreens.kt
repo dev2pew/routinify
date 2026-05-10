@@ -7,9 +7,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.AddTask
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
@@ -907,7 +910,6 @@ fun StatisticsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SummaryCards(stats = stats) }
         item { SectionTitle(value = stringResource(R.string.section_visual_statistics)) }
         item { StatisticsHighlights(stats = stats) }
         item {
@@ -931,6 +933,7 @@ fun StatisticsScreen(
         item { SectionTitle(value = stringResource(R.string.section_detailed_statistics)) }
         item {
             ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.elevatedCardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
@@ -1006,34 +1009,6 @@ fun StatisticsScreen(
                 )
             }
         }
-        item { SectionTitle(value = stringResource(R.string.section_journal_log)) }
-        if (database.journalRecords.isEmpty()) {
-            item {
-                EmptyCard(
-                    icon = Icons.Rounded.History,
-                    message = stringResource(R.string.empty_journal),
-                )
-            }
-        } else {
-            items(
-                database.journalRecords.sortedByDescending { it.createdAtEpochMillis },
-                key = { it.id }) { entry ->
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(entry.eventType, fontWeight = FontWeight.Bold)
-                        Text(entry.message)
-                        SupportingTimestamp(entry.createdAtEpochMillis)
-                    }
-                }
-            }
-        }
         item { SectionTitle(value = stringResource(R.string.section_task_versions)) }
         if (database.taskVersions.isEmpty()) {
             item {
@@ -1082,6 +1057,21 @@ fun StatisticsScreen(
                     icon = Icons.Rounded.EventRepeat,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+        item { SectionTitle(value = stringResource(R.string.section_journal_log)) }
+        if (database.journalRecords.isEmpty()) {
+            item {
+                EmptyCard(
+                    icon = Icons.Rounded.History,
+                    message = stringResource(R.string.empty_journal),
+                )
+            }
+        } else {
+            items(
+                database.journalRecords.sortedByDescending { it.createdAtEpochMillis },
+                key = { it.id }) { entry ->
+                JournalEntryCard(entry = entry)
             }
         }
     }
@@ -1161,10 +1151,8 @@ fun SettingsScreen(
     onOpenHelp: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenDndSettings: () -> Unit,
-    onQuietHoursToggle: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
-    onCreateBackup: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1176,87 +1164,60 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            ElevatedCard(
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
+            SettingsSectionCard(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            stringResource(R.string.settings_help_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Text(stringResource(R.string.settings_help_body))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenHelp) { Text(stringResource(R.string.action_open_help)) }
-                        OutlinedButton(onClick = onCreateBackup) { Text(stringResource(R.string.action_save_internal_backup)) }
+                SettingsSectionHeader(
+                    icon = Icons.Rounded.Info,
+                    title = stringResource(R.string.settings_help_title),
+                )
+                Text(stringResource(R.string.settings_help_body))
+                SettingsActionRow {
+                    Button(onClick = onOpenHelp) {
+                        Text(stringResource(R.string.action_open_help))
                     }
                 }
             }
         }
         item {
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            SettingsSectionCard {
+                SettingsSectionHeader(
+                    icon = Icons.Rounded.Palette,
+                    title = stringResource(R.string.settings_theme_title),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.Palette,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            stringResource(R.string.settings_theme_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                    ThemeMode.entries.forEach { themeMode ->
+                        FilterChip(
+                            selected = database.userSettings.themeMode == themeMode,
+                            onClick = { onThemeModeChange(themeMode) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when (themeMode) {
+                                            ThemeMode.SYSTEM -> R.string.theme_system
+                                            ThemeMode.LIGHT -> R.string.theme_light
+                                            ThemeMode.DARK -> R.string.theme_dark
+                                        },
+                                    ),
+                                )
+                            },
                         )
                     }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ThemeMode.entries.forEach { themeMode ->
-                            FilterChip(
-                                selected = database.userSettings.themeMode == themeMode,
-                                onClick = { onThemeModeChange(themeMode) },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            when (themeMode) {
-                                                ThemeMode.SYSTEM -> R.string.theme_system
-                                                ThemeMode.LIGHT -> R.string.theme_light
-                                                ThemeMode.DARK -> R.string.theme_dark
-                                            },
-                                        ),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    FilterChip(
-                        selected = database.userSettings.dynamicColor,
-                        onClick = { onDynamicColorChange(!database.userSettings.dynamicColor) },
-                        label = { Text(stringResource(R.string.settings_dynamic_color)) },
-                    )
                 }
+                FilterChip(
+                    selected = database.userSettings.dynamicColor,
+                    onClick = { onDynamicColorChange(!database.userSettings.dynamicColor) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                        )
+                    },
+                    label = { Text(stringResource(R.string.settings_dynamic_color)) },
+                )
             }
         }
         item {
@@ -1266,104 +1227,81 @@ fun SettingsScreen(
             )
         }
         item {
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_dnd_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(stringResource(R.string.settings_dnd_body))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenDndSettings) { Text(stringResource(R.string.action_open_dnd)) }
-                        OutlinedButton(onClick = onQuietHoursToggle) {
-                            Text(
-                                stringResource(
-                                    if (database.userSettings.quietHoursEnabled) {
-                                        R.string.action_disable_quiet_hours
-                                    } else {
-                                        R.string.action_enable_quiet_hours
-                                    },
-                                ),
-                            )
-                        }
+            SettingsSectionCard {
+                SettingsSectionHeader(
+                    icon = Icons.Rounded.Alarm,
+                    title = stringResource(R.string.settings_dnd_title),
+                )
+                Text(stringResource(R.string.settings_dnd_body))
+                SettingsActionRow {
+                    Button(onClick = onOpenDndSettings) {
+                        Text(stringResource(R.string.action_open_dnd))
                     }
                 }
             }
         }
         item {
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.Backup,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            stringResource(R.string.settings_backup_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+            SettingsSectionCard {
+                SettingsSectionHeader(
+                    icon = Icons.Rounded.Backup,
+                    title = stringResource(R.string.settings_backup_title),
+                )
+                Text(stringResource(R.string.settings_backup_body))
+                SettingsActionRow {
+                    Button(onClick = onExportBackup) {
+                        Text(stringResource(R.string.action_export_backup))
                     }
-                    Text(stringResource(R.string.settings_backup_body))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(onClick = onExportBackup) { Text(stringResource(R.string.action_export_backup)) }
-                        OutlinedButton(onClick = onImportBackup) { Text(stringResource(R.string.action_import_backup)) }
+                    OutlinedButton(onClick = onImportBackup) {
+                        Text(stringResource(R.string.action_import_backup))
                     }
                 }
             }
         }
         item {
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_storage_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(stringResource(R.string.settings_storage_tasks, database.tasks.size))
-                    Text(
-                        stringResource(
-                            R.string.settings_storage_task_versions,
-                            database.taskVersions.size
-                        )
-                    )
-                    Text(stringResource(R.string.settings_storage_routines, database.routines.size))
-                    Text(
-                        stringResource(
-                            R.string.settings_storage_routine_versions,
-                            database.routineVersions.size
-                        )
-                    )
-                    Text(
-                        stringResource(
-                            R.string.settings_storage_occurrences,
-                            database.occurrences.size
-                        )
-                    )
-                    Text(
-                        stringResource(
-                            R.string.settings_storage_journal_records,
-                            database.journalRecords.size
-                        )
-                    )
-                }
+            SettingsSectionCard {
+                SettingsSectionHeader(
+                    icon = Icons.Rounded.History,
+                    title = stringResource(R.string.settings_storage_title),
+                )
+                StorageMetricRow(
+                    icon = Icons.Rounded.TaskAlt,
+                    value = stringResource(R.string.settings_storage_tasks, database.tasks.size),
+                )
+                StorageMetricRow(
+                    icon = Icons.Rounded.History,
+                    value = stringResource(
+                        R.string.settings_storage_task_versions,
+                        database.taskVersions.size,
+                    ),
+                )
+                StorageMetricRow(
+                    icon = Icons.Rounded.EventRepeat,
+                    value = stringResource(
+                        R.string.settings_storage_routines,
+                        database.routines.size,
+                    ),
+                )
+                StorageMetricRow(
+                    icon = Icons.Rounded.History,
+                    value = stringResource(
+                        R.string.settings_storage_routine_versions,
+                        database.routineVersions.size,
+                    ),
+                )
+                StorageMetricRow(
+                    icon = Icons.Rounded.Schedule,
+                    value = stringResource(
+                        R.string.settings_storage_occurrences,
+                        database.occurrences.size,
+                    ),
+                )
+                StorageMetricRow(
+                    icon = Icons.Rounded.Backup,
+                    value = stringResource(
+                        R.string.settings_storage_journal_records,
+                        database.journalRecords.size,
+                    ),
+                )
             }
         }
     }
@@ -2584,6 +2522,16 @@ fun BatteryStatusCard(
         BatteryOptimizationCard.YELLOW -> CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
         BatteryOptimizationCard.GREEN -> CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     }
+    val iconTint = when (card) {
+        BatteryOptimizationCard.RED -> MaterialTheme.colorScheme.error
+        BatteryOptimizationCard.YELLOW -> MaterialTheme.colorScheme.secondary
+        BatteryOptimizationCard.GREEN -> MaterialTheme.colorScheme.primary
+    }
+    val stateLabel = when (card) {
+        BatteryOptimizationCard.RED -> stringResource(R.string.battery_state_restricted)
+        BatteryOptimizationCard.YELLOW -> stringResource(R.string.battery_state_optimized)
+        BatteryOptimizationCard.GREEN -> stringResource(R.string.battery_state_unrestricted)
+    }
     val message = when (card) {
         BatteryOptimizationCard.RED -> stringResource(R.string.battery_red_body)
         BatteryOptimizationCard.YELLOW -> stringResource(R.string.battery_yellow_body)
@@ -2597,29 +2545,114 @@ fun BatteryStatusCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     Icons.Rounded.Bolt,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = iconTint,
                 )
-                Text(
-                    stringResource(R.string.battery_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        stringResource(R.string.battery_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stateLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = iconTint,
+                    )
+                }
             }
             Text(message)
-            OutlinedButton(onClick = onOpenBatterySettings) {
-                Text(stringResource(R.string.action_manage_battery_settings))
+            SettingsActionRow {
+                OutlinedButton(onClick = onOpenBatterySettings) {
+                    Text(stringResource(R.string.action_manage_battery_settings))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ElevatedCard(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(containerColor = containerColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun StorageMetricRow(
+    icon: ImageVector,
+    value: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
