@@ -78,6 +78,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -88,8 +89,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
+import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.ItemStatus
 import cyou.lucky.routinify.domain.RecurrenceFrequency
+import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyDatabase
@@ -297,6 +300,7 @@ fun DashboardScreen(
 ) {
     val todayStart = RoutinifyEngine.todayStart()
     val todayEnd = RoutinifyEngine.endOfToday()
+    val visibleCards = database.userSettings.dashboardVisibleCards.toSet()
     val todayTasks = database.tasks.filter {
         it.scheduledAtEpochMillis in todayStart..todayEnd && it.status != ItemStatus.DELETED
     }
@@ -314,70 +318,87 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            QuickActionsCard(
-                onCreateTask = onCreateTask,
-                onCreateRoutine = onCreateRoutine,
-            )
-        }
-        item { SummaryCards(stats = stats) }
-        item { SectionTitle(value = stringResource(R.string.section_today_tasks)) }
-        if (todayTasks.isEmpty()) {
-            item { EmptyCard(message = stringResource(R.string.empty_today_tasks)) }
+        if (visibleCards.isEmpty()) {
+            item { EmptyCard(message = stringResource(R.string.empty_dashboard_customized)) }
         } else {
-            items(todayTasks, key = { it.id }) { task ->
-                TaskCard(
-                    task = task,
-                    onEdit = null,
-                    onComplete = onCompleteTask,
-                    onReopen = onReopenTask,
-                    onDelete = null,
-                    onSubtask = null,
-                )
+            if (DashboardCard.QUICK_ACTIONS in visibleCards) {
+                item {
+                    QuickActionsCard(
+                        onCreateTask = onCreateTask,
+                        onCreateRoutine = onCreateRoutine,
+                    )
+                }
             }
-        }
-        item { SectionTitle(value = stringResource(R.string.section_today_occurrences)) }
-        if (todayOccurrences.isEmpty()) {
-            item { EmptyCard(message = stringResource(R.string.empty_today_occurrences)) }
-        } else {
-            items(todayOccurrences, key = { it.id }) { occurrence ->
-                val routine = database.routines.firstOrNull { it.id == occurrence.routineId }
-                OccurrenceCard(
-                    occurrence = occurrence,
-                    routineName = routine?.name ?: stringResource(R.string.label_routine),
-                    onComplete = onCompleteOccurrence,
-                    onSubtask = null,
-                )
+            if (DashboardCard.SUMMARY in visibleCards) {
+                item { SummaryCards(stats = stats) }
             }
-        }
-        item { SectionTitle(value = stringResource(R.string.section_upcoming)) }
-        if (upcomingTasks.isEmpty()) {
-            item { EmptyCard(message = stringResource(R.string.empty_upcoming)) }
-        } else {
-            items(upcomingTasks, key = { it.id }) { task ->
-                TaskCard(
-                    task = task,
-                    onEdit = null,
-                    onComplete = onCompleteTask,
-                    onReopen = onReopenTask,
-                    onDelete = null,
-                    onSubtask = null,
-                )
+            if (DashboardCard.TODAY_TASKS in visibleCards) {
+                item { SectionTitle(value = stringResource(R.string.section_today_tasks)) }
+                if (todayTasks.isEmpty()) {
+                    item { EmptyCard(message = stringResource(R.string.empty_today_tasks)) }
+                } else {
+                    items(todayTasks, key = { it.id }) { task ->
+                        TaskCard(
+                            task = task,
+                            onEdit = null,
+                            onComplete = onCompleteTask,
+                            onReopen = onReopenTask,
+                            onDelete = null,
+                            onSubtask = null,
+                        )
+                    }
+                }
             }
-        }
-        item { SectionTitle(value = stringResource(R.string.section_overdue)) }
-        if (overdue.isEmpty()) {
-            item { EmptyCard(message = stringResource(R.string.empty_overdue)) }
-        } else {
-            items(overdue, key = { it.id }) { task ->
-                TaskCard(
-                    task = task,
-                    onEdit = null,
-                    onComplete = onCompleteTask,
-                    onReopen = onReopenTask,
-                    onDelete = null,
-                    onSubtask = null,
-                )
+            if (DashboardCard.TODAY_OCCURRENCES in visibleCards) {
+                item { SectionTitle(value = stringResource(R.string.section_today_occurrences)) }
+                if (todayOccurrences.isEmpty()) {
+                    item { EmptyCard(message = stringResource(R.string.empty_today_occurrences)) }
+                } else {
+                    items(todayOccurrences, key = { it.id }) { occurrence ->
+                        val routine =
+                            database.routines.firstOrNull { it.id == occurrence.routineId }
+                        OccurrenceCard(
+                            occurrence = occurrence,
+                            routineName = routine?.name ?: stringResource(R.string.label_routine),
+                            onComplete = onCompleteOccurrence,
+                            onSubtask = null,
+                        )
+                    }
+                }
+            }
+            if (DashboardCard.UPCOMING in visibleCards) {
+                item { SectionTitle(value = stringResource(R.string.section_upcoming)) }
+                if (upcomingTasks.isEmpty()) {
+                    item { EmptyCard(message = stringResource(R.string.empty_upcoming)) }
+                } else {
+                    items(upcomingTasks, key = { it.id }) { task ->
+                        TaskCard(
+                            task = task,
+                            onEdit = null,
+                            onComplete = onCompleteTask,
+                            onReopen = onReopenTask,
+                            onDelete = null,
+                            onSubtask = null,
+                        )
+                    }
+                }
+            }
+            if (DashboardCard.OVERDUE in visibleCards) {
+                item { SectionTitle(value = stringResource(R.string.section_overdue)) }
+                if (overdue.isEmpty()) {
+                    item { EmptyCard(message = stringResource(R.string.empty_overdue)) }
+                } else {
+                    items(overdue, key = { it.id }) { task ->
+                        TaskCard(
+                            task = task,
+                            onEdit = null,
+                            onComplete = onCompleteTask,
+                            onReopen = onReopenTask,
+                            onDelete = null,
+                            onSubtask = null,
+                        )
+                    }
+                }
             }
         }
     }
@@ -393,27 +414,45 @@ fun TasksScreen(
     onSubtask: (String, String, SubtaskStatus) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tasks = database.tasks
-        .filter { it.status != ItemStatus.DELETED }
-        .sortedBy { it.scheduledAtEpochMillis }
+    val sections = remember(database.tasks) {
+        splitTasksForDefaultView(database.tasks)
+    }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (tasks.isEmpty()) {
+        if (sections.today.isEmpty() && sections.other.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_tasks)) }
         } else {
-            items(tasks, key = { it.id }) { task ->
-                TaskCard(
-                    task = task,
-                    onEdit = onEdit,
-                    onComplete = onComplete,
-                    onReopen = onReopen,
-                    onDelete = onDelete,
-                    onSubtask = onSubtask,
-                )
+            item { SectionTitle(value = stringResource(R.string.section_today_tasks)) }
+            if (sections.today.isEmpty()) {
+                item { EmptyCard(message = stringResource(R.string.empty_today_tasks)) }
+            } else {
+                items(sections.today, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        onEdit = onEdit,
+                        onComplete = onComplete,
+                        onReopen = onReopen,
+                        onDelete = onDelete,
+                        onSubtask = onSubtask,
+                    )
+                }
+            }
+            if (sections.other.isNotEmpty()) {
+                item { SectionTitle(value = stringResource(R.string.section_other_tasks)) }
+                items(sections.other, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        onEdit = onEdit,
+                        onComplete = onComplete,
+                        onReopen = onReopen,
+                        onDelete = onDelete,
+                        onSubtask = onSubtask,
+                    )
+                }
             }
         }
     }
@@ -431,6 +470,12 @@ fun RoutinesScreen(
 ) {
     var selectedRoutineId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedRoutine = database.routines.firstOrNull { it.id == selectedRoutineId }
+    val occurrencesByRoutineId = remember(database.occurrences) {
+        database.occurrences.groupBy { it.routineId }
+    }
+    val sections = remember(database.routines, occurrencesByRoutineId) {
+        splitRoutinesForDefaultView(database.routines, occurrencesByRoutineId)
+    }
 
     LazyColumn(
         modifier = modifier
@@ -441,28 +486,51 @@ fun RoutinesScreen(
         if (database.routines.isEmpty()) {
             item { EmptyCard(message = stringResource(R.string.empty_routines)) }
         } else {
-            items(database.routines, key = { it.id }) { routine ->
-                val routineOccurrences = database.occurrences.filter { it.routineId == routine.id }
-                RoutineCard(
-                    routine = routine,
-                    versionCount = database.routineVersions.count { it.routineId == routine.id },
-                    occurrenceCount = routineOccurrences.size,
-                    currentOccurrence = selectCurrentRoutineOccurrence(routineOccurrences),
-                    onEdit = onEdit,
-                    onCompleteOccurrence = onCompleteOccurrence,
-                    onSubtask = onSubtask,
-                    onPause = onPause,
-                    onResume = onResume,
-                    onHistory = { selectedRoutineId = routine.id },
-                )
+            item { SectionTitle(value = stringResource(R.string.section_today_routines)) }
+            if (sections.today.isEmpty()) {
+                item { EmptyCard(message = stringResource(R.string.empty_today_routines)) }
+            } else {
+                items(sections.today, key = { it.id }) { routine ->
+                    val routineOccurrences = occurrencesByRoutineId[routine.id].orEmpty()
+                    RoutineCard(
+                        routine = routine,
+                        versionCount = database.routineVersions.count { it.routineId == routine.id },
+                        occurrenceCount = routineOccurrences.size,
+                        currentOccurrence = selectCurrentRoutineOccurrence(routineOccurrences),
+                        onEdit = onEdit,
+                        onCompleteOccurrence = onCompleteOccurrence,
+                        onSubtask = onSubtask,
+                        onPause = onPause,
+                        onResume = onResume,
+                        onOccurrences = { selectedRoutineId = routine.id },
+                    )
+                }
+            }
+            if (sections.other.isNotEmpty()) {
+                item { SectionTitle(value = stringResource(R.string.section_routine_definitions)) }
+                items(sections.other, key = { it.id }) { routine ->
+                    val routineOccurrences = occurrencesByRoutineId[routine.id].orEmpty()
+                    RoutineCard(
+                        routine = routine,
+                        versionCount = database.routineVersions.count { it.routineId == routine.id },
+                        occurrenceCount = routineOccurrences.size,
+                        currentOccurrence = selectCurrentRoutineOccurrence(routineOccurrences),
+                        onEdit = onEdit,
+                        onCompleteOccurrence = onCompleteOccurrence,
+                        onSubtask = onSubtask,
+                        onPause = onPause,
+                        onResume = onResume,
+                        onOccurrences = { selectedRoutineId = routine.id },
+                    )
+                }
             }
         }
     }
 
     if (selectedRoutine != null) {
-        RoutineHistoryDialog(
+        RoutineOccurrencesDialog(
             routine = selectedRoutine,
-            occurrences = database.occurrences.filter { it.routineId == selectedRoutine.id },
+            occurrences = occurrencesByRoutineId[selectedRoutine.id].orEmpty(),
             onDismiss = { selectedRoutineId = null },
             onCompleteOccurrence = onCompleteOccurrence,
             onSubtask = onSubtask,
@@ -967,6 +1035,7 @@ private fun SummaryCards(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             MetricCard(
                 title = stringResource(R.string.summary_completed),
@@ -984,6 +1053,7 @@ private fun SummaryCards(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             MetricCard(
                 title = stringResource(R.string.summary_success),
@@ -1009,6 +1079,7 @@ private fun StatisticsHighlights(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             HighlightedMetricCard(
                 title = stringResource(R.string.summary_success),
@@ -1030,6 +1101,7 @@ private fun StatisticsHighlights(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             HighlightedMetricCard(
                 title = stringResource(R.string.summary_streak),
@@ -1070,7 +1142,10 @@ private fun HighlightedMetricCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
@@ -1422,7 +1497,7 @@ private fun RoutineCard(
     onSubtask: (String, String, SubtaskStatus) -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
-    onHistory: () -> Unit,
+    onOccurrences: () -> Unit,
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -1461,7 +1536,7 @@ private fun RoutineCard(
                         Text(
                             stringResource(
                                 R.string.routine_header,
-                                recurrenceLabel(routine.recurrenceRule.frequency),
+                                recurrenceLabel(routine.recurrenceRule),
                                 versionCount,
                                 formatDisplayDateTime(routine.startAtEpochMillis),
                             ),
@@ -1493,8 +1568,8 @@ private fun RoutineCard(
                 OutlinedButton(onClick = { onEdit(routine) }) {
                     Text(stringResource(R.string.action_edit))
                 }
-                OutlinedButton(onClick = onHistory) {
-                    Text(stringResource(R.string.action_history))
+                OutlinedButton(onClick = onOccurrences) {
+                    Text(stringResource(R.string.action_occurrences))
                 }
                 if (routine.paused) {
                     Button(onClick = { onResume(routine.id) }) { Text(stringResource(R.string.action_resume)) }
@@ -1777,7 +1852,10 @@ fun BatteryStatusCard(
         colors = colors,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -1924,7 +2002,7 @@ private fun SupportingTimestamp(epochMillis: Long) {
 }
 
 @Composable
-private fun RoutineHistoryDialog(
+private fun RoutineOccurrencesDialog(
     routine: RoutineDefinition,
     occurrences: List<RoutineOccurrence>,
     onDismiss: () -> Unit,
@@ -1947,7 +2025,7 @@ private fun RoutineHistoryDialog(
     }
 
     AlertLikeDialog(
-        title = stringResource(R.string.dialog_routine_history_title, routine.name),
+        title = stringResource(R.string.dialog_routine_occurrences_title, routine.name),
         titleAction = {
             if (orderedOccurrences.isNotEmpty()) {
                 IconButton(
@@ -2116,11 +2194,110 @@ private fun ItemStatus.labelResId(): Int = when (this) {
 }
 
 @Composable
-private fun recurrenceLabel(frequency: RecurrenceFrequency): String = when (frequency) {
+private fun recurrenceLabel(rule: RecurrenceRule): String = when (rule.frequency) {
     RecurrenceFrequency.DAILY -> stringResource(R.string.frequency_daily)
-    RecurrenceFrequency.WEEKLY -> stringResource(R.string.frequency_weekly)
-    RecurrenceFrequency.MONTHLY -> stringResource(R.string.frequency_monthly)
+    RecurrenceFrequency.WEEKLY -> {
+        val resources = LocalResources.current
+        val selectedDays = rule.daysOfWeek.distinct().sorted()
+        if (selectedDays.isEmpty()) {
+            stringResource(R.string.frequency_weekly)
+        } else {
+            stringResource(
+                R.string.frequency_weekly_selected,
+                selectedDays.joinToString(", ") { resources.getString(dayOfWeekLabelResId(it)) },
+            )
+        }
+    }
+
+    RecurrenceFrequency.MONTHLY -> stringResource(
+        R.string.frequency_monthly_selected,
+        rule.dayOfMonth ?: 1,
+    )
 }
+
+@Composable
+internal fun DashboardCustomizationDialog(
+    visibleCards: List<DashboardCard>,
+    onDismiss: () -> Unit,
+    onSave: (List<DashboardCard>) -> Unit,
+) {
+    var selectedCards by remember(visibleCards) {
+        mutableStateOf(visibleCards.distinct().sortedBy(DashboardCard::ordinal))
+    }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.dialog_customize_dashboard_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(R.string.dialog_customize_dashboard_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DashboardCard.entries.forEach { card ->
+                        val selected = card in selectedCards
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                selectedCards = if (selected) {
+                                    selectedCards.filterNot { it == card }
+                                } else {
+                                    (selectedCards + card).distinct()
+                                        .sortedBy(DashboardCard::ordinal)
+                                }
+                            },
+                            label = { Text(dashboardCardLabel(card)) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { selectedCards = DashboardCard.entries }) {
+                        Text(stringResource(R.string.action_reset_defaults))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        Button(onClick = { onSave(selectedCards) }) {
+                            Text(stringResource(R.string.action_save))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun dashboardCardLabel(card: DashboardCard): String = stringResource(
+    when (card) {
+        DashboardCard.QUICK_ACTIONS -> R.string.quick_actions_title
+        DashboardCard.SUMMARY -> R.string.dashboard_card_summary
+        DashboardCard.TODAY_TASKS -> R.string.section_today_tasks
+        DashboardCard.TODAY_OCCURRENCES -> R.string.section_today_occurrences
+        DashboardCard.UPCOMING -> R.string.section_upcoming
+        DashboardCard.OVERDUE -> R.string.section_overdue
+    },
+)
 
 private val historyDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMMM yyyy")
 private val recentHistoryLabelFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM")
@@ -2143,7 +2320,11 @@ private fun PagerDots(
     pageCount: Int,
     selectedIndex: Int,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         repeat(pageCount) { index ->
             Box(
                 modifier = Modifier

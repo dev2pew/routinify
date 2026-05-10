@@ -1183,8 +1183,8 @@ Recurrence types covered:
 1. daily;
 2. weekly;
 3. monthly;
-4. custom weekly; TODO: not supported yet by current app implementation;
-5. custom monthly; TODO: not supported yet by current app implementation.
+4. custom weekly;
+5. custom monthly.
 ```
 
 Current app support:
@@ -1192,16 +1192,19 @@ Current app support:
 ```md
 1. daily;
 2. weekly;
-3. monthly.
+3. monthly;
+4. custom weekly;
+5. custom monthly.
 ```
 
 Target app support:
 
 ```md
 1. daily;
-2. custom weekly;
-3. custom monthly;
-4. monthly.
+2. weekly;
+3. monthly;
+4. custom weekly;
+5. custom monthly.
 ```
 
 ### Fake Routine Definitions

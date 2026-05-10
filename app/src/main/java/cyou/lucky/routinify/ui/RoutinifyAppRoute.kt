@@ -15,6 +15,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddTask
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -51,6 +54,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
+import cyou.lucky.routinify.domain.DashboardCard
+import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.ThemeMode
@@ -113,6 +118,8 @@ fun RoutinifyAppRoute(
                 onQuietHoursToggle = {
                     viewModel.updateQuietHours(!state.database.userSettings.quietHoursEnabled)
                 },
+                onUpdateDashboardVisibleCards = viewModel::updateDashboardVisibleCards,
+                onResetDashboardVisibleCards = viewModel::resetDashboardVisibleCards,
                 onThemeModeChange = viewModel::updateThemeMode,
                 onDynamicColorChange = viewModel::updateDynamicColor,
                 onCreateBackup = viewModel::createBackup,
@@ -143,12 +150,14 @@ fun RoutinifyAppContent(
     onMarkTaskSubtask: (String, String, cyou.lucky.routinify.domain.SubtaskStatus) -> Unit,
     onEditTaskRequest: (String, String, String, String, String, String) -> Unit,
     onCreateTaskRequest: (String, String, String, String, String) -> Unit,
-    onEditRoutineRequest: (String, String, String, String, String, String, String) -> Unit,
-    onCreateRoutineRequest: (String, String, String, String, String, String) -> Unit,
+    onEditRoutineRequest: (String, String, String, String, String, RecurrenceRule, String) -> Unit,
+    onCreateRoutineRequest: (String, String, String, String, RecurrenceRule, String) -> Unit,
     onMarkOccurrenceSubtask: (String, String, cyou.lucky.routinify.domain.SubtaskStatus) -> Unit,
     onPauseRoutine: (String) -> Unit,
     onResumeRoutine: (String) -> Unit,
     onQuietHoursToggle: () -> Unit,
+    onUpdateDashboardVisibleCards: (List<DashboardCard>) -> Unit,
+    onResetDashboardVisibleCards: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onCreateBackup: () -> Unit,
@@ -159,6 +168,8 @@ fun RoutinifyAppContent(
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
     var confirmationAction by remember { mutableStateOf<ConfirmationAction?>(null) }
     var showBatteryDialog by rememberSaveable { mutableStateOf(false) }
+    var dashboardMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var showDashboardCustomizationDialog by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -241,12 +252,56 @@ fun RoutinifyAppContent(
                             }
                         },
                         actions = {
-                            if (!helpRouteVisible && currentDestination == AppDestination.ROUTINES) {
-                                IconButton(onClick = onGenerateNextMonthOccurrences) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Autorenew,
-                                        contentDescription = stringResource(R.string.action_generate),
-                                    )
+                            if (!helpRouteVisible) {
+                                when (currentDestination) {
+                                    AppDestination.DASHBOARD -> {
+                                        Box {
+                                            IconButton(onClick = { dashboardMenuExpanded = true }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.MoreVert,
+                                                    contentDescription = stringResource(R.string.action_dashboard_menu),
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = dashboardMenuExpanded,
+                                                onDismissRequest = {
+                                                    dashboardMenuExpanded = false
+                                                },
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(stringResource(R.string.action_customize_dashboard))
+                                                    },
+                                                    onClick = {
+                                                        dashboardMenuExpanded = false
+                                                        showDashboardCustomizationDialog = true
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(stringResource(R.string.action_reset_defaults))
+                                                    },
+                                                    onClick = {
+                                                        dashboardMenuExpanded = false
+                                                        onResetDashboardVisibleCards()
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    AppDestination.ROUTINES -> {
+                                        IconButton(onClick = onGenerateNextMonthOccurrences) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Autorenew,
+                                                contentDescription = stringResource(R.string.action_generate),
+                                            )
+                                        }
+                                    }
+
+                                    AppDestination.TASKS,
+                                    AppDestination.STATS,
+                                    AppDestination.SETTINGS -> Unit
                                 }
                             }
                         },
@@ -357,6 +412,17 @@ fun RoutinifyAppContent(
         }
     }
 
+    if (showDashboardCustomizationDialog) {
+        DashboardCustomizationDialog(
+            visibleCards = database.userSettings.dashboardVisibleCards,
+            onDismiss = { showDashboardCustomizationDialog = false },
+            onSave = { cards ->
+                showDashboardCustomizationDialog = false
+                onUpdateDashboardVisibleCards(cards)
+            },
+        )
+    }
+
     if (showBatteryDialog) {
         BatteryOptimizationDialog(
             onAccept = {
@@ -399,12 +465,12 @@ fun RoutinifyAppContent(
             onEditTaskRequest(id, name, desc, schedule, subtasks, deadline)
             editorTarget = null
         },
-        onCreateRoutine = { name, desc, schedule, subtasks, frequency, deadline ->
-            onCreateRoutineRequest(name, desc, schedule, subtasks, frequency, deadline)
+        onCreateRoutine = { name, desc, schedule, subtasks, recurrenceRule, deadline ->
+            onCreateRoutineRequest(name, desc, schedule, subtasks, recurrenceRule, deadline)
             editorTarget = null
         },
-        onEditRoutine = { id, name, desc, schedule, subtasks, frequency, deadline ->
-            onEditRoutineRequest(id, name, desc, schedule, subtasks, frequency, deadline)
+        onEditRoutine = { id, name, desc, schedule, subtasks, recurrenceRule, deadline ->
+            onEditRoutineRequest(id, name, desc, schedule, subtasks, recurrenceRule, deadline)
             editorTarget = null
         },
     )

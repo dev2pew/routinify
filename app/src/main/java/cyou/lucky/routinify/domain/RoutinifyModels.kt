@@ -64,6 +64,16 @@ enum class ThemeMode : JavaSerializable {
 }
 
 @Serializable
+enum class DashboardCard : JavaSerializable {
+    QUICK_ACTIONS,
+    SUMMARY,
+    TODAY_TASKS,
+    TODAY_OCCURRENCES,
+    UPCOMING,
+    OVERDUE,
+}
+
+@Serializable
 data class DeadlinePolicy(
     val mode: DeadlineMode = DeadlineMode.DISABLED,
     val exactAtEpochMillis: Long? = null,
@@ -85,6 +95,7 @@ data class RecurrenceRule(
     val frequency: RecurrenceFrequency = RecurrenceFrequency.DAILY,
     val interval: Int = 1,
     val daysOfWeek: List<Int> = emptyList(),
+    val dayOfMonth: Int? = null,
 ) : JavaSerializable
 
 @Serializable
@@ -240,6 +251,7 @@ data class UserSettings(
     val quietHoursEnabled: Boolean = false,
     val quietStartHour: Int = 22,
     val quietEndHour: Int = 7,
+    val dashboardVisibleCards: List<DashboardCard> = DashboardCard.entries,
 ) : JavaSerializable
 
 @Serializable

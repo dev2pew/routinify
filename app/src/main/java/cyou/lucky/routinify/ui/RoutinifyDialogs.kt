@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cyou.lucky.routinify.R
+import cyou.lucky.routinify.domain.RecurrenceFrequency
+import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import java.time.Instant
 import java.time.LocalDateTime
@@ -53,8 +55,8 @@ fun EditorDialogHost(
     onDismiss: () -> Unit,
     onCreateTask: (String, String, String, String, String) -> Unit,
     onEditTask: (String, String, String, String, String, String) -> Unit,
-    onCreateRoutine: (String, String, String, String, String, String) -> Unit,
-    onEditRoutine: (String, String, String, String, String, String, String) -> Unit,
+    onCreateRoutine: (String, String, String, String, RecurrenceRule, String) -> Unit,
+    onEditRoutine: (String, String, String, String, String, RecurrenceRule, String) -> Unit,
 ) {
     when (editorTarget) {
         EditorTarget.NewTask -> TaskEditorDialog(
@@ -96,17 +98,17 @@ fun EditorDialogHost(
                     initialDescription = routine.description,
                     initialSchedule = formatEditorDateTime(routine.startAtEpochMillis),
                     initialSubtasks = routine.subtasks.joinToString("\n") { it.name },
-                    initialFrequency = routine.recurrenceRule.frequency.name.lowercase(),
+                    initialRecurrenceRule = routine.recurrenceRule,
                     initialDeadline = routine.deadlinePolicy.relativeMinutes?.toString().orEmpty(),
                     onDismiss = onDismiss,
-                    onSave = { name, desc, schedule, subtasks, frequency, deadline ->
+                    onSave = { name, desc, schedule, subtasks, recurrenceRule, deadline ->
                         onEditRoutine(
                             routine.id,
                             name,
                             desc,
                             schedule,
                             subtasks,
-                            frequency,
+                            recurrenceRule,
                             deadline,
                         )
                     },
@@ -152,12 +154,11 @@ fun RoutineEditorDialog(
     initialDescription: String = "",
     initialSchedule: String = formatEditorDateTime(System.currentTimeMillis() + 60L * 60L * 1000L),
     initialSubtasks: String = "",
-    initialFrequency: String = "",
+    initialRecurrenceRule: RecurrenceRule = RecurrenceRule(),
     initialDeadline: String = "",
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String) -> Unit,
+    onSave: (String, String, String, String, RecurrenceRule, String) -> Unit,
 ) {
-    val defaultFrequency = stringResource(R.string.editor_default_frequency_daily)
     val defaultDeadline = stringResource(R.string.editor_default_routine_deadline)
     BasicEditorDialog(
         title = title,
@@ -165,7 +166,7 @@ fun RoutineEditorDialog(
         initialDescription = initialDescription,
         initialSchedule = initialSchedule,
         initialSubtasks = initialSubtasks,
-        initialFrequency = initialFrequency.ifBlank { defaultFrequency },
+        initialRecurrenceRule = initialRecurrenceRule,
         initialDeadline = initialDeadline.ifBlank { defaultDeadline },
         showFrequency = true,
         onDismiss = onDismiss,
@@ -181,21 +182,42 @@ private fun BasicEditorDialog(
     initialDescription: String,
     initialSchedule: String,
     initialSubtasks: String,
-    initialFrequency: String = "daily",
+    initialRecurrenceRule: RecurrenceRule = RecurrenceRule(),
     initialDeadline: String,
     showFrequency: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String) -> Unit,
+    onSave: (String, String, String, String, RecurrenceRule, String) -> Unit,
 ) {
     val now = remember { System.currentTimeMillis() + 60L * 60L * 1000L }
     val initialEpoch = remember(initialSchedule) {
         runCatching { parseEditorDateTime(initialSchedule) }.getOrElse { now }
     }
+    val initialScheduleDate = remember(initialEpoch) {
+        Instant.ofEpochMilli(initialEpoch).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+    val initialWeekdays = remember(initialRecurrenceRule, initialScheduleDate) {
+        if (initialRecurrenceRule.frequency == RecurrenceFrequency.WEEKLY) {
+            initialRecurrenceRule.daysOfWeek.ifEmpty { listOf(initialScheduleDate.dayOfWeek.value) }
+        } else {
+            emptyList()
+        }
+    }
+    val initialDayOfMonth = remember(initialRecurrenceRule, initialScheduleDate) {
+        if (initialRecurrenceRule.frequency == RecurrenceFrequency.MONTHLY) {
+            (initialRecurrenceRule.dayOfMonth ?: initialScheduleDate.dayOfMonth).toString()
+        } else {
+            initialScheduleDate.dayOfMonth.toString()
+        }
+    }
     var name by rememberSaveable { mutableStateOf(initialName) }
     var description by rememberSaveable { mutableStateOf(initialDescription) }
     var selectedAtEpochMillis by rememberSaveable { mutableLongStateOf(initialEpoch) }
     var subtasks by rememberSaveable { mutableStateOf(parseSubtaskNames(initialSubtasks)) }
-    var frequency by rememberSaveable { mutableStateOf(initialFrequency) }
+    var frequencyName by rememberSaveable {
+        mutableStateOf(initialRecurrenceRule.frequency.name)
+    }
+    var selectedWeekdays by rememberSaveable { mutableStateOf(initialWeekdays) }
+    var dayOfMonth by rememberSaveable { mutableStateOf(initialDayOfMonth) }
     var deadline by rememberSaveable { mutableStateOf(initialDeadline) }
     var subtaskDraft by rememberSaveable { mutableStateOf("") }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -204,6 +226,35 @@ private fun BasicEditorDialog(
 
     val formattedEditorSchedule = formatEditorDateTime(selectedAtEpochMillis)
     val formattedDisplaySchedule = formatDisplayDateTime(selectedAtEpochMillis)
+    val scheduleDate = remember(selectedAtEpochMillis) {
+        Instant.ofEpochMilli(selectedAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+    val frequency = remember(frequencyName) { RecurrenceFrequency.valueOf(frequencyName) }
+    val selectedDayOfMonth = dayOfMonth.trim().toIntOrNull()
+    val recurrenceIsValid = when (frequency) {
+        RecurrenceFrequency.DAILY -> true
+        RecurrenceFrequency.WEEKLY -> selectedWeekdays.isNotEmpty()
+        RecurrenceFrequency.MONTHLY -> selectedDayOfMonth in 1..31
+    }
+    val recurrenceRule = remember(
+        frequency,
+        selectedWeekdays,
+        selectedDayOfMonth,
+        scheduleDate,
+    ) {
+        when (frequency) {
+            RecurrenceFrequency.DAILY -> RecurrenceRule(RecurrenceFrequency.DAILY)
+            RecurrenceFrequency.WEEKLY -> RecurrenceRule(
+                frequency = RecurrenceFrequency.WEEKLY,
+                daysOfWeek = selectedWeekdays.sorted(),
+            )
+
+            RecurrenceFrequency.MONTHLY -> RecurrenceRule(
+                frequency = RecurrenceFrequency.MONTHLY,
+                dayOfMonth = selectedDayOfMonth ?: scheduleDate.dayOfMonth,
+            )
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -257,23 +308,94 @@ private fun BasicEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        listOf("daily", "weekly", "monthly").forEach { option ->
+                        RecurrenceFrequency.entries.forEach { option ->
                             FilterChip(
                                 selected = frequency == option,
-                                onClick = { frequency = option },
+                                onClick = {
+                                    frequencyName = option.name
+                                    if (option == RecurrenceFrequency.WEEKLY &&
+                                        selectedWeekdays.isEmpty()
+                                    ) {
+                                        selectedWeekdays = listOf(scheduleDate.dayOfWeek.value)
+                                    }
+                                    if (option == RecurrenceFrequency.MONTHLY &&
+                                        dayOfMonth.trim().toIntOrNull() !in 1..31
+                                    ) {
+                                        dayOfMonth = scheduleDate.dayOfMonth.toString()
+                                    }
+                                },
                                 label = {
                                     Text(
                                         stringResource(
                                             when (option) {
-                                                "weekly" -> R.string.frequency_weekly
-                                                "monthly" -> R.string.frequency_monthly
-                                                else -> R.string.frequency_daily
+                                                RecurrenceFrequency.WEEKLY -> R.string.frequency_weekly
+                                                RecurrenceFrequency.MONTHLY -> R.string.frequency_monthly
+                                                RecurrenceFrequency.DAILY -> R.string.frequency_daily
                                             },
                                         ),
                                     )
                                 },
                             )
                         }
+                    }
+                    when (frequency) {
+                        RecurrenceFrequency.WEEKLY -> {
+                            Text(
+                                text = stringResource(R.string.label_weekdays),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                (1..7).forEach { dayValue ->
+                                    val selected = dayValue in selectedWeekdays
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            selectedWeekdays = if (selected) {
+                                                selectedWeekdays - dayValue
+                                            } else {
+                                                (selectedWeekdays + dayValue).sorted()
+                                            }
+                                        },
+                                        label = {
+                                            Text(stringResource(dayOfWeekLabelResId(dayValue)))
+                                        },
+                                    )
+                                }
+                            }
+                            if (selectedWeekdays.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.error_select_weekday),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+
+                        RecurrenceFrequency.MONTHLY -> {
+                            OutlinedTextField(
+                                value = dayOfMonth,
+                                onValueChange = { dayOfMonth = it.filter(Char::isDigit).take(2) },
+                                label = { Text(stringResource(R.string.label_day_of_month)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = stringResource(R.string.helper_day_of_month),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (selectedDayOfMonth !in 1..31) {
+                                Text(
+                                    text = stringResource(R.string.error_invalid_day_of_month),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+
+                        RecurrenceFrequency.DAILY -> Unit
                     }
                 }
                 Text(
@@ -344,13 +466,14 @@ private fun BasicEditorDialog(
         },
         confirmButton = {
             Button(
+                enabled = recurrenceIsValid,
                 onClick = {
                     onSave(
                         name,
                         description,
                         formattedEditorSchedule,
                         subtasks.joinToString("\n"),
-                        frequency,
+                        recurrenceRule,
                         deadline,
                     )
                 },
@@ -513,6 +636,7 @@ private fun parseSubtaskNames(value: String): List<String> = value
     .lines()
     .map(String::trim)
     .filter(String::isNotBlank)
+
 
 private fun startOfDay(epochMillis: Long): Long =
     Instant.ofEpochMilli(epochMillis)

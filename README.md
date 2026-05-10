@@ -1,6 +1,6 @@
 # Routinify
 
-Routinify is a Kotlin Android app for one-time tasks, recurring routines, historical version tracking, local reminders, and backup/restore.
+Routinify is a Kotlin Android app for one-time tasks, flexible recurring routines, historical version tracking, local reminders, and backup/restore.
 
 ## Stack
 
@@ -25,10 +25,13 @@ Routinify is a Kotlin Android app for one-time tasks, recurring routines, histor
 - The onboarding layout now clears the status bar and bottom system navigation areas on first launch;
 - Generic app chrome uses icon-only actions, while labels remain available through accessibility content descriptions;
 - Task and routine editors use Material 3 date and time pickers instead of raw text-only scheduling;
+- Routine recurrence editing now supports daily, weekly, monthly, custom weekday, and custom day-of-month schedules;
 - Relative timestamps are shown alongside formatted absolute date/time values;
+- Dashboard, Tasks, and Routines default to today-first sections, with remaining items moved into secondary sections;
+- Dashboard cards can be hidden or restored from the top-right overflow menu, and the selection persists across restarts;
 - Settings owns theme controls, help access, dynamic color, and backup/export actions;
-- Routine cards expose the current actionable occurrence directly, so subtask status changes do not require opening History first;
-- Routine history opens from each routine card, defaults to oldest-first ordering, supports a reversible sort action, and scrolls to today when possible;
+- Routine cards expose the current actionable occurrence directly, so subtask status changes do not require opening occurrences first;
+- Routine occurrences open from each routine card, default to oldest-first ordering, support a reversible sort action, and scroll to today when possible;
 - Subtask chips open an action menu on tap and reset back to pending on long press when a status needs to be undone;
 - The statistics screen now includes a status ring, recent completion bars, and a monthly heatmap in addition to the journal and version history;
 - Do Not Disturb now targets user-facing system DND settings first and falls back safely if the device does not expose that screen.

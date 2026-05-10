@@ -9,15 +9,31 @@ import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.SubtaskStatus
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.TimeZone
 
 class RoutinifyEngineTest {
-    private val zone: ZoneId = ZoneId.systemDefault()
+    private val zone: ZoneId = ZoneId.of("UTC")
+    private lateinit var originalTimeZone: TimeZone
+
+    @Before
+    fun setUpTimeZone() {
+        originalTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(originalTimeZone)
+    }
 
     @Test
     fun deadlineTransition_marksPendingItemMissedAfterDeadline() {
@@ -139,6 +155,137 @@ class RoutinifyEngineTest {
             generated.occurrences.first().routineVersionId
         )
         assertTrue(generated.journalRecords.any { it.eventType == "occurrence generated" })
+    }
+
+    @Test
+    fun weeklyRecurrenceGeneratesSelectedWeekdaysOnly() {
+        val start = epoch("2026-04-06T07:00")
+        val database = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(),
+            name = "gym",
+            description = "strength",
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.WEEKLY,
+                daysOfWeek = listOf(1, 3, 5),
+            ),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("warm up")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = start - 10_000,
+        )
+
+        val generated = RoutinifyEngine.generateOccurrences(
+            database = database,
+            fromEpochMillis = start,
+            toEpochMillis = start + 6 * DAY,
+            at = start,
+        )
+
+        assertEquals(
+            listOf("2026-04-06", "2026-04-08", "2026-04-10"),
+            generated.occurrences.map { dateOf(it.scheduledAtEpochMillis) },
+        )
+    }
+
+    @Test
+    fun monthlyRecurrenceClampsToLastValidDayForShortMonths() {
+        val start = epoch("2026-01-31T09:00")
+        val database = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(),
+            name = "billing",
+            description = "close books",
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.MONTHLY,
+                dayOfMonth = 31,
+            ),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("review")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = start - 10_000,
+        )
+
+        val generated = RoutinifyEngine.generateOccurrences(
+            database = database,
+            fromEpochMillis = start,
+            toEpochMillis = epoch("2026-04-30T09:00"),
+            at = start,
+        )
+
+        assertEquals(
+            listOf("2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"),
+            generated.occurrences.map { dateOf(it.scheduledAtEpochMillis) },
+        )
+    }
+
+    @Test
+    fun monthlyRecurrenceHandlesFebruaryFallbackDeterministically() {
+        val start = epoch("2025-01-29T09:00")
+        val database = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(),
+            name = "check-in",
+            description = "monthly",
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.MONTHLY,
+                dayOfMonth = 29,
+            ),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("note")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = start - 10_000,
+        )
+
+        val generated = RoutinifyEngine.generateOccurrences(
+            database = database,
+            fromEpochMillis = start,
+            toEpochMillis = epoch("2025-03-29T09:00"),
+            at = start,
+        )
+
+        assertEquals(
+            listOf("2025-01-29", "2025-02-28", "2025-03-29"),
+            generated.occurrences.map { dateOf(it.scheduledAtEpochMillis) },
+        )
+    }
+
+    @Test
+    fun recurrenceGenerationDoesNotDuplicateCustomScheduleOccurrences() {
+        val start = epoch("2026-04-06T18:30")
+        val database = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(),
+            name = "practice",
+            description = "language",
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.WEEKLY,
+                daysOfWeek = listOf(2, 4),
+            ),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("review cards")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            createdAtEpochMillis = start - 10_000,
+        )
+
+        val firstPass = RoutinifyEngine.generateOccurrences(
+            database = database,
+            fromEpochMillis = start,
+            toEpochMillis = start + 7 * DAY,
+            at = start,
+        )
+        val secondPass = RoutinifyEngine.generateOccurrences(
+            database = firstPass,
+            fromEpochMillis = start,
+            toEpochMillis = start + 7 * DAY,
+            at = start,
+        )
+
+        assertEquals(firstPass.occurrences.size, secondPass.occurrences.size)
+        assertEquals(
+            secondPass.occurrences.size,
+            secondPass.occurrences.map { it.scheduledAtEpochMillis }.distinct().size,
+        )
     }
 
     @Test
@@ -290,6 +437,9 @@ class RoutinifyEngineTest {
 
     private fun epoch(value: String): Long =
         LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli()
+
+    private fun dateOf(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate().toString()
 
     private companion object {
         const val DAY: Long = 24L * 60L * 60L * 1000L

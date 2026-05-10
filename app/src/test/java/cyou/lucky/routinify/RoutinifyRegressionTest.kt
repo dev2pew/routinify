@@ -10,16 +10,31 @@ import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
 import cyou.lucky.routinify.domain.Subtask
 import cyou.lucky.routinify.domain.SubtaskStatus
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.TimeZone
 
 class RoutinifyRegressionTest {
     private val zone: ZoneId = ZoneId.of("UTC")
+    private lateinit var originalTimeZone: TimeZone
+
+    @Before
+    fun setUpTimeZone() {
+        originalTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(originalTimeZone)
+    }
 
     @Test
     fun futurePendingOccurrencesMoveToNewRoutineVersionAfterRoutineEdit() {
@@ -54,6 +69,106 @@ class RoutinifyRegressionTest {
             .all { it.routineVersionId == newVersion })
         assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
             .all { it.subtasks.size == 2 })
+    }
+
+    @Test
+    fun futurePendingCustomWeeklyOccurrencesKeepScheduleAfterRoutineEdit() {
+        val start = epoch("2026-04-06T18:30")
+        val editAt = epoch("2026-04-09T09:00")
+        val database = createRoutine(
+            start = start,
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.WEEKLY,
+                daysOfWeek = listOf(1, 3, 5),
+            ),
+        )
+        val generated = RoutinifyEngine.generateOccurrences(
+            database = database,
+            fromEpochMillis = start,
+            toEpochMillis = epoch("2026-04-17T18:30"),
+            at = start,
+        )
+        val oldVersion = generated.routines.single().activeVersionId
+        val futureBefore = generated.occurrences
+            .filter { it.scheduledAtEpochMillis >= editAt }
+            .map { it.scheduledAtEpochMillis }
+
+        val edited = RoutinifyEngine.editRoutine(
+            database = generated,
+            routineId = generated.routines.single().id,
+            name = "gym v2",
+            description = "updated",
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.WEEKLY,
+                daysOfWeek = listOf(1, 3, 5),
+            ),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("warm up", "log")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            editedAtEpochMillis = editAt,
+        )
+        val newVersion = edited.routines.single().activeVersionId
+        val futureAfter = edited.occurrences
+            .filter { it.scheduledAtEpochMillis >= editAt }
+            .map { it.scheduledAtEpochMillis }
+
+        assertNotEquals(oldVersion, newVersion)
+        assertEquals(futureBefore, futureAfter)
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis < editAt }
+            .all { it.routineVersionId == oldVersion })
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
+            .all { it.routineVersionId == newVersion && it.subtasks.size == 2 })
+    }
+
+    @Test
+    fun futurePendingCustomMonthlyOccurrencesKeepScheduleAfterRoutineEdit() {
+        val start = epoch("2026-01-31T09:00")
+        val editAt = epoch("2026-02-01T09:00")
+        val database = createRoutine(
+            start = start,
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.MONTHLY,
+                dayOfMonth = 31,
+            ),
+        )
+        val generated = RoutinifyEngine.generateOccurrences(
+            database = database,
+            fromEpochMillis = start,
+            toEpochMillis = epoch("2026-05-31T09:00"),
+            at = start,
+        )
+        val oldVersion = generated.routines.single().activeVersionId
+        val futureBefore = generated.occurrences
+            .filter { it.scheduledAtEpochMillis >= editAt }
+            .map { it.scheduledAtEpochMillis }
+
+        val edited = RoutinifyEngine.editRoutine(
+            database = generated,
+            routineId = generated.routines.single().id,
+            name = "billing v2",
+            description = "updated",
+            recurrenceRule = RecurrenceRule(
+                frequency = RecurrenceFrequency.MONTHLY,
+                dayOfMonth = 31,
+            ),
+            startAtEpochMillis = start,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("review", "publish")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+            editedAtEpochMillis = editAt,
+        )
+        val newVersion = edited.routines.single().activeVersionId
+        val futureAfter = edited.occurrences
+            .filter { it.scheduledAtEpochMillis >= editAt }
+            .map { it.scheduledAtEpochMillis }
+
+        assertNotEquals(oldVersion, newVersion)
+        assertEquals(futureBefore, futureAfter)
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis < editAt }
+            .all { it.routineVersionId == oldVersion })
+        assertTrue(edited.occurrences.filter { it.scheduledAtEpochMillis >= editAt }
+            .all { it.routineVersionId == newVersion && it.subtasks.size == 2 })
     }
 
     @Test
@@ -343,11 +458,19 @@ class RoutinifyRegressionTest {
         })
     }
 
-    private fun createDailyRoutine(start: Long): RoutinifyDatabase = RoutinifyEngine.createRoutine(
+    private fun createDailyRoutine(start: Long): RoutinifyDatabase = createRoutine(
+        start = start,
+        recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+    )
+
+    private fun createRoutine(
+        start: Long,
+        recurrenceRule: RecurrenceRule,
+    ): RoutinifyDatabase = RoutinifyEngine.createRoutine(
         database = RoutinifyDatabase(),
         name = "daily",
         description = "",
-        recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+        recurrenceRule = recurrenceRule,
         startAtEpochMillis = start,
         subtasks = RoutinifyEngine.buildSubtasks(listOf("step")),
         deadlinePolicy = DeadlinePolicy(),

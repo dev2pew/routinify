@@ -4,10 +4,12 @@ import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cyou.lucky.routinify.data.RoutinifyRepository
+import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.UserSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -116,6 +118,28 @@ class RoutinifyRepositoryAndroidTest {
 
         assertTrue(error is IllegalArgumentException)
         assertEquals(appContext.getString(R.string.error_no_backup_exists), error?.message)
+    }
+
+    @Test
+    fun dashboardVisibilitySettingsPersistAcrossSaveAndLoad() = runBlocking {
+        val database = RoutinifyDatabase(
+            userSettings = UserSettings(
+                onboardingCompleted = true,
+                batteryPromptSuppressed = true,
+                dashboardVisibleCards = listOf(
+                    DashboardCard.SUMMARY,
+                    DashboardCard.OVERDUE,
+                ),
+            ),
+        )
+
+        repository.save(database)
+        val loaded = repository.load()
+
+        assertEquals(
+            listOf(DashboardCard.SUMMARY, DashboardCard.OVERDUE),
+            loaded.userSettings.dashboardVisibleCards,
+        )
     }
 
     private fun cleanupFiles() {

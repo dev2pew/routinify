@@ -163,7 +163,8 @@ object RoutinifyEngine {
     ): RoutinifyDatabase {
         validateName(name)
         validateScheduledAt(startAtEpochMillis)
-        validateRecurrence(recurrenceRule)
+        val normalizedRecurrence = normalizeRecurrenceRule(recurrenceRule, startAtEpochMillis)
+        validateRecurrence(normalizedRecurrence)
         require(subtasks.isNotEmpty()) { "Routine must contain at least one subtask." }
         validateDeadline(deadlinePolicy, startAtEpochMillis)
         val routineId = newId()
@@ -173,7 +174,7 @@ object RoutinifyEngine {
             activeVersionId = versionId,
             name = name.trim(),
             description = description.trim(),
-            recurrenceRule = recurrenceRule,
+            recurrenceRule = normalizedRecurrence,
             startAtEpochMillis = startAtEpochMillis,
             subtasks = subtasks,
             deadlinePolicy = deadlinePolicy,
@@ -220,7 +221,8 @@ object RoutinifyEngine {
     ): RoutinifyDatabase {
         validateName(name)
         validateScheduledAt(startAtEpochMillis)
-        validateRecurrence(recurrenceRule)
+        val normalizedRecurrence = normalizeRecurrenceRule(recurrenceRule, startAtEpochMillis)
+        validateRecurrence(normalizedRecurrence)
         require(subtasks.isNotEmpty()) { "Routine must contain at least one subtask." }
         validateDeadline(deadlinePolicy, startAtEpochMillis)
         val routine = database.routines.firstOrNull { it.id == routineId }
@@ -233,7 +235,7 @@ object RoutinifyEngine {
             activeVersionId = newVersionId,
             name = name.trim(),
             description = description.trim(),
-            recurrenceRule = recurrenceRule,
+            recurrenceRule = normalizedRecurrence,
             startAtEpochMillis = startAtEpochMillis,
             subtasks = subtasks,
             deadlinePolicy = deadlinePolicy,
@@ -890,6 +892,45 @@ object RoutinifyEngine {
     private fun validateRecurrence(rule: RecurrenceRule) {
         require(rule.interval in 1..365) { "Recurrence interval must be between 1 and 365." }
         require(rule.daysOfWeek.all { it in 1..7 }) { "Week days must use ISO values 1..7." }
+        if (rule.frequency == RecurrenceFrequency.WEEKLY) {
+            require(rule.daysOfWeek.isNotEmpty()) { "Select at least one weekday." }
+        }
+        if (rule.frequency == RecurrenceFrequency.MONTHLY) {
+            require((rule.dayOfMonth ?: 0) in 1..31) { "Day of month must be between 1 and 31." }
+        }
+    }
+
+    private fun normalizeRecurrenceRule(
+        rule: RecurrenceRule,
+        startAtEpochMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): RecurrenceRule {
+        val startDate = Instant.ofEpochMilli(startAtEpochMillis).atZone(zoneId).toLocalDate()
+        val normalizedDays = when (rule.frequency) {
+            RecurrenceFrequency.WEEKLY -> {
+                val selectedDays = rule.daysOfWeek
+                    .filter { it in 1..7 }
+                    .distinct()
+                    .sorted()
+                if (selectedDays.isEmpty()) {
+                    listOf(startDate.dayOfWeek.value)
+                } else {
+                    selectedDays
+                }
+            }
+
+            else -> emptyList()
+        }
+        val normalizedDayOfMonth = when (rule.frequency) {
+            RecurrenceFrequency.MONTHLY -> (rule.dayOfMonth ?: startDate.dayOfMonth)
+                .coerceIn(1, 31)
+
+            else -> null
+        }
+        return rule.copy(
+            daysOfWeek = normalizedDays,
+            dayOfMonth = normalizedDayOfMonth,
+        )
     }
 
     private fun generateDates(
@@ -924,15 +965,21 @@ object RoutinifyEngine {
             RecurrenceFrequency.WEEKLY -> {
                 val weeks = (candidate.toEpochDay() - start.toEpochDay()) / 7L
                 val intervalMatches = weeks % rule.interval == 0L
-                val dayMatches =
-                    rule.daysOfWeek.isEmpty() || candidate.dayOfWeek.value in rule.daysOfWeek
+                val selectedDays = rule.daysOfWeek.ifEmpty { listOf(start.dayOfWeek.value) }
+                val dayMatches = candidate.dayOfWeek.value in selectedDays
                 intervalMatches && dayMatches
             }
 
             RecurrenceFrequency.MONTHLY -> {
                 val months =
                     (candidate.year - start.year) * 12 + candidate.monthValue - start.monthValue
-                months % rule.interval == 0 && candidate.dayOfMonth == start.dayOfMonth
+                if (months < 0 || months % rule.interval != 0) {
+                    false
+                } else {
+                    val selectedDay = (rule.dayOfMonth ?: start.dayOfMonth).coerceIn(1, 31)
+                    val clampedDay = minOf(selectedDay, candidate.lengthOfMonth())
+                    candidate.dayOfMonth == clampedDay
+                }
             }
         }
     }

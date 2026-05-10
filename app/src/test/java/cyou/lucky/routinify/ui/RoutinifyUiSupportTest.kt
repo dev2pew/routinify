@@ -1,7 +1,10 @@
 package cyou.lucky.routinify.ui
 
 import cyou.lucky.routinify.domain.ItemStatus
+import cyou.lucky.routinify.domain.RecurrenceRule
+import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
+import cyou.lucky.routinify.domain.TaskDefinition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -75,6 +78,58 @@ class RoutinifyUiSupportTest {
     }
 
     @Test
+    fun splitTasksForDefaultViewPlacesTodayItemsFirstAndFiltersDeleted() {
+        val now = epoch("2026-05-09T12:00:00Z")
+        val sections = splitTasksForDefaultView(
+            tasks = listOf(
+                task("yesterday", "2026-05-08T09:00:00Z"),
+                task("today-early", "2026-05-09T08:00:00Z"),
+                task("today-late", "2026-05-09T18:00:00Z"),
+                task("deleted", "2026-05-09T10:00:00Z", status = ItemStatus.DELETED),
+                task("tomorrow", "2026-05-10T09:00:00Z"),
+            ),
+            now = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(listOf("today-early", "today-late"), sections.today.map { it.id })
+        assertEquals(listOf("yesterday", "tomorrow"), sections.other.map { it.id })
+    }
+
+    @Test
+    fun splitRoutinesForDefaultViewPlacesTodayActionableRoutinesFirst() {
+        val now = epoch("2026-05-09T12:00:00Z")
+        val todayRoutine = routine("today", "2026-05-01T07:00:00Z")
+        val futureRoutine = routine("future", "2026-05-01T08:00:00Z")
+        val quietRoutine = routine("quiet", "2026-05-11T09:00:00Z")
+
+        val sections = splitRoutinesForDefaultView(
+            routines = listOf(futureRoutine, quietRoutine, todayRoutine),
+            occurrencesByRoutineId = mapOf(
+                todayRoutine.id to listOf(
+                    occurrence(
+                        id = "today-occurrence",
+                        scheduledAt = "2026-05-09T18:00:00Z",
+                        routineId = todayRoutine.id,
+                    ),
+                ),
+                futureRoutine.id to listOf(
+                    occurrence(
+                        id = "future-occurrence",
+                        scheduledAt = "2026-05-10T08:00:00Z",
+                        routineId = futureRoutine.id,
+                    ),
+                ),
+            ),
+            now = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(listOf("today"), sections.today.map { it.id })
+        assertEquals(listOf("future", "quiet"), sections.other.map { it.id })
+    }
+
+    @Test
     fun dndActionResolutionPrefersZenModeThenConditionProvider() {
         assertEquals(
             android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS,
@@ -127,15 +182,44 @@ class RoutinifyUiSupportTest {
     private fun occurrence(
         id: String,
         scheduledAt: String,
+        routineId: String = "routine-1",
         status: ItemStatus = ItemStatus.PENDING,
     ): RoutineOccurrence = RoutineOccurrence(
         id = id,
-        routineId = "routine-1",
+        routineId = routineId,
         routineVersionId = "version-1",
         scheduledAtEpochMillis = epoch(scheduledAt),
         status = status,
         subtasks = emptyList(),
         createdAtEpochMillis = epoch(scheduledAt),
+    )
+
+    private fun task(
+        id: String,
+        scheduledAt: String,
+        status: ItemStatus = ItemStatus.PENDING,
+    ): TaskDefinition = TaskDefinition(
+        id = id,
+        activeVersionId = "task-version-$id",
+        name = id,
+        scheduledAtEpochMillis = epoch(scheduledAt),
+        status = status,
+        createdAtEpochMillis = epoch(scheduledAt),
+        updatedAtEpochMillis = epoch(scheduledAt),
+    )
+
+    private fun routine(
+        id: String,
+        startAt: String,
+    ): RoutineDefinition = RoutineDefinition(
+        id = id,
+        activeVersionId = "routine-version-$id",
+        name = id,
+        recurrenceRule = RecurrenceRule(),
+        startAtEpochMillis = epoch(startAt),
+        subtasks = emptyList(),
+        createdAtEpochMillis = epoch(startAt),
+        updatedAtEpochMillis = epoch(startAt),
     )
 
     private fun epoch(value: String): Long =

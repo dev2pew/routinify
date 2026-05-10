@@ -3,8 +3,12 @@ package cyou.lucky.routinify.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
+import cyou.lucky.routinify.R
 import cyou.lucky.routinify.domain.ItemStatus
+import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
+import cyou.lucky.routinify.domain.TaskDefinition
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -29,6 +33,16 @@ internal data class StatusDistributionSegment(
     val status: ItemStatus,
     val count: Int,
     val fraction: Float,
+)
+
+internal data class DefaultTaskSections(
+    val today: List<TaskDefinition>,
+    val other: List<TaskDefinition>,
+)
+
+internal data class DefaultRoutineSections(
+    val today: List<RoutineDefinition>,
+    val other: List<RoutineDefinition>,
 )
 
 private val dndSettingsActionOrder = listOf(
@@ -87,6 +101,53 @@ internal fun selectCurrentRoutineOccurrence(
                     it.scheduledAtEpochMillis > now
         }
         .minByOrNull { it.scheduledAtEpochMillis }
+}
+
+internal fun splitTasksForDefaultView(
+    tasks: List<TaskDefinition>,
+    now: Long = System.currentTimeMillis(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): DefaultTaskSections {
+    val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
+    val visibleTasks = tasks
+        .filter { it.status != ItemStatus.DELETED }
+        .sortedBy { it.scheduledAtEpochMillis }
+    return DefaultTaskSections(
+        today = visibleTasks.filter { it.scheduledAtEpochMillis.toLocalDate(zoneId) == today },
+        other = visibleTasks.filter { it.scheduledAtEpochMillis.toLocalDate(zoneId) != today },
+    )
+}
+
+internal fun splitRoutinesForDefaultView(
+    routines: List<RoutineDefinition>,
+    occurrencesByRoutineId: Map<String, List<RoutineOccurrence>>,
+    now: Long = System.currentTimeMillis(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): DefaultRoutineSections {
+    val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
+    val sortedRoutines = routines.sortedBy { routine ->
+        selectCurrentRoutineOccurrence(
+            occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
+            now = now,
+            zoneId = zoneId,
+        )?.scheduledAtEpochMillis ?: routine.startAtEpochMillis
+    }
+    return DefaultRoutineSections(
+        today = sortedRoutines.filter { routine ->
+            selectCurrentRoutineOccurrence(
+                occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
+                now = now,
+                zoneId = zoneId,
+            )?.scheduledAtEpochMillis?.toLocalDate(zoneId) == today
+        },
+        other = sortedRoutines.filter { routine ->
+            selectCurrentRoutineOccurrence(
+                occurrences = occurrencesByRoutineId[routine.id].orEmpty(),
+                now = now,
+                zoneId = zoneId,
+            )?.scheduledAtEpochMillis?.toLocalDate(zoneId) != today
+        },
+    )
 }
 
 internal fun resolveDndSettingsAction(availableActions: Set<String>): String? =
@@ -152,6 +213,17 @@ internal fun buildMonthlyHeatmapCells(
             count = countsByDate[date] ?: 0,
         )
     }
+}
+
+@StringRes
+internal fun dayOfWeekLabelResId(dayValue: Int): Int = when (dayValue) {
+    1 -> R.string.weekday_mon
+    2 -> R.string.weekday_tue
+    3 -> R.string.weekday_wed
+    4 -> R.string.weekday_thu
+    5 -> R.string.weekday_fri
+    6 -> R.string.weekday_sat
+    else -> R.string.weekday_sun
 }
 
 private fun Long.toLocalDate(zoneId: ZoneId): LocalDate =

@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.domain.UserSettings
 import kotlinx.coroutines.flow.first
@@ -28,6 +30,11 @@ internal class UserSettingsStore(
             quietHoursEnabled = preferences[QUIET_HOURS_ENABLED] ?: false,
             quietStartHour = preferences[QUIET_START_HOUR] ?: 22,
             quietEndHour = preferences[QUIET_END_HOUR] ?: 7,
+            dashboardVisibleCards = preferences[DASHBOARD_VISIBLE_CARDS]
+                ?.mapNotNull { value -> DashboardCard.entries.firstOrNull { it.name == value } }
+                ?.sortedBy(DashboardCard::ordinal)
+                ?.takeIf { it.isNotEmpty() }
+                ?: DashboardCard.entries,
         )
     }
 
@@ -40,6 +47,9 @@ internal class UserSettingsStore(
             preferences[QUIET_HOURS_ENABLED] = settings.quietHoursEnabled
             preferences[QUIET_START_HOUR] = settings.quietStartHour
             preferences[QUIET_END_HOUR] = settings.quietEndHour
+            preferences[DASHBOARD_VISIBLE_CARDS] = settings.dashboardVisibleCards
+                .map(DashboardCard::name)
+                .toSet()
         }
     }
 
@@ -58,5 +68,7 @@ internal class UserSettingsStore(
             intPreferencesKey("quiet_start_hour")
         private val QUIET_END_HOUR: Preferences.Key<Int> =
             intPreferencesKey("quiet_end_hour")
+        private val DASHBOARD_VISIBLE_CARDS: Preferences.Key<Set<String>> =
+            stringSetPreferencesKey("dashboard_visible_cards")
     }
 }

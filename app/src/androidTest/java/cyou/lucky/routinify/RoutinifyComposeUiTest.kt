@@ -2,7 +2,10 @@ package cyou.lucky.routinify
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
+import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RecurrenceFrequency
@@ -142,6 +146,82 @@ class RoutinifyComposeUiTest {
     }
 
     @Test
+    fun dashboardCustomizationHidesShowsAndResetsCards() {
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            var database by remember { mutableStateOf(seededDatabase()) }
+
+            RoutinifyTheme {
+                RoutinifyAppContent(
+                    database = database,
+                    batteryCard = BatteryOptimizationCard.GREEN,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onCompleteOnboarding = {},
+                    onSuppressBatteryPrompt = {},
+                    onOpenBatterySettings = {},
+                    onRequestIgnoreBatteryOptimization = {},
+                    onOpenDndSettings = { true },
+                    onGenerateNextMonthOccurrences = {},
+                    onCompleteTask = {},
+                    onCompleteOccurrence = {},
+                    onReopenTask = {},
+                    onArchiveTask = {},
+                    onMarkTaskSubtask = { _, _, _ -> },
+                    onEditTaskRequest = { _, _, _, _, _, _ -> },
+                    onCreateTaskRequest = { _, _, _, _, _ -> },
+                    onEditRoutineRequest = { _, _, _, _, _, _, _ -> },
+                    onCreateRoutineRequest = { _, _, _, _, _, _ -> },
+                    onMarkOccurrenceSubtask = { _, _, _ -> },
+                    onPauseRoutine = {},
+                    onResumeRoutine = {},
+                    onQuietHoursToggle = {},
+                    onUpdateDashboardVisibleCards = { cards ->
+                        database = database.copy(
+                            userSettings = database.userSettings.copy(
+                                dashboardVisibleCards = cards,
+                            ),
+                        )
+                    },
+                    onResetDashboardVisibleCards = {
+                        database = database.copy(
+                            userSettings = database.userSettings.copy(
+                                dashboardVisibleCards = DashboardCard.entries,
+                            ),
+                        )
+                    },
+                    onThemeModeChange = {},
+                    onDynamicColorChange = {},
+                    onCreateBackup = {},
+                    onExportBackup = {},
+                    onImportBackup = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(resources.getString(R.string.quick_actions_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            resources.getString(R.string.action_dashboard_menu),
+        ).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_customize_dashboard))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.quick_actions_title))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_save)).performClick()
+        composeRule.onAllNodesWithText(resources.getString(R.string.quick_actions_title))
+            .assertCountEquals(0)
+
+        composeRule.onNodeWithContentDescription(
+            resources.getString(R.string.action_dashboard_menu),
+        ).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_reset_defaults))
+            .performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.quick_actions_title))
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun routineCardExposesCurrentOccurrenceSubtasksWithoutOpeningHistory() {
         val resources = composeRule.activity.resources
         var capturedOwnerId: String? = null
@@ -229,7 +309,7 @@ class RoutinifyComposeUiTest {
     }
 
     @Test
-    fun routineHistoryDialogDefaultsToAscendingAndCanReverseSort() {
+    fun routineOccurrencesDialogDefaultsToAscendingAndCanReverseSort() {
         val resources = composeRule.activity.resources
         val database = seededDatabaseWithHistory()
         val ordered = database.occurrences.sortedBy { it.scheduledAtEpochMillis }
@@ -249,7 +329,7 @@ class RoutinifyComposeUiTest {
             }
         }
 
-        composeRule.onNodeWithText(resources.getString(R.string.action_history)).performClick()
+        composeRule.onNodeWithText(resources.getString(R.string.action_occurrences)).performClick()
 
         val oldestTop = composeRule.onNodeWithText(oldest).fetchSemanticsNode().boundsInRoot.top
         val newestTop = composeRule.onNodeWithText(newest).fetchSemanticsNode().boundsInRoot.top
@@ -267,7 +347,7 @@ class RoutinifyComposeUiTest {
     }
 
     @Test
-    fun routineHistoryDialogAutoScrollsToTodayOccurrence() {
+    fun routineOccurrencesDialogAutoScrollsToTodayOccurrence() {
         val database = seededDatabaseWithLongHistory()
         val todayOccurrence = database.occurrences.single {
             it.id == "today-occurrence"
@@ -287,9 +367,112 @@ class RoutinifyComposeUiTest {
             }
         }
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_history))
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_occurrences))
             .performClick()
         composeRule.onNodeWithText(todayLabel).assertIsDisplayed()
+    }
+
+    @Test
+    fun tasksScreenShowsTodaySectionBeforeOtherTasks() {
+        val todayStart = RoutinifyEngine.todayStart()
+        val created = RoutinifyEngine.createTask(
+            database = RoutinifyDatabase(),
+            name = "Today task",
+            description = "",
+            scheduledAtEpochMillis = todayStart + 10 * 60 * 60 * 1000L,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val database = RoutinifyEngine.createTask(
+            database = created,
+            name = "Tomorrow task",
+            description = "",
+            scheduledAtEpochMillis = todayStart + DAY + 10 * 60 * 60 * 1000L,
+            subtasks = emptyList(),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                TasksScreen(
+                    database = database,
+                    onEdit = {},
+                    onComplete = {},
+                    onReopen = {},
+                    onDelete = {},
+                    onSubtask = { _, _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_today_tasks))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_other_tasks))
+            .assertIsDisplayed()
+
+        val todayTop =
+            composeRule.onNodeWithText("Today task").fetchSemanticsNode().boundsInRoot.top
+        val tomorrowTop =
+            composeRule.onNodeWithText("Tomorrow task").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(todayTop < tomorrowTop)
+    }
+
+    @Test
+    fun routinesScreenShowsTodaySectionBeforeOtherRoutines() {
+        val todayStart = RoutinifyEngine.todayStart()
+        val withTodayRoutine = RoutinifyEngine.createRoutine(
+            database = RoutinifyDatabase(),
+            name = "Today routine",
+            description = "",
+            recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+            startAtEpochMillis = todayStart + 7 * 60 * 60 * 1000L,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("step")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val withFutureRoutine = RoutinifyEngine.createRoutine(
+            database = withTodayRoutine,
+            name = "Tomorrow routine",
+            description = "",
+            recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+            startAtEpochMillis = todayStart + DAY + 7 * 60 * 60 * 1000L,
+            subtasks = RoutinifyEngine.buildSubtasks(listOf("step")),
+            deadlinePolicy = DeadlinePolicy(),
+            notificationPolicy = NotificationPolicy(enabled = false),
+        )
+        val database = RoutinifyEngine.generateOccurrences(
+            database = withFutureRoutine,
+            fromEpochMillis = todayStart,
+            toEpochMillis = todayStart + 2 * DAY,
+            at = todayStart,
+        )
+
+        composeRule.setContent {
+            RoutinifyTheme {
+                RoutinesScreen(
+                    database = database,
+                    onEdit = {},
+                    onCompleteOccurrence = {},
+                    onSubtask = { _, _, _ -> },
+                    onPause = {},
+                    onResume = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.section_today_routines))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(R.string.section_routine_definitions),
+        ).assertIsDisplayed()
+
+        val todayTop =
+            composeRule.onNodeWithText("Today routine").fetchSemanticsNode().boundsInRoot.top
+        val futureTop =
+            composeRule.onNodeWithText("Tomorrow routine").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(todayTop < futureTop)
     }
 
     @Test
@@ -322,6 +505,8 @@ class RoutinifyComposeUiTest {
                     onPauseRoutine = {},
                     onResumeRoutine = {},
                     onQuietHoursToggle = {},
+                    onUpdateDashboardVisibleCards = {},
+                    onResetDashboardVisibleCards = {},
                     onThemeModeChange = {},
                     onDynamicColorChange = {},
                     onCreateBackup = {},
@@ -366,7 +551,7 @@ class RoutinifyComposeUiTest {
     }
 
     private fun seededDatabase(): RoutinifyDatabase {
-        val now = System.currentTimeMillis()
+        val now = RoutinifyEngine.todayStart() + 8 * 60 * 60 * 1000L
         val withTask = RoutinifyEngine.createTask(
             database = RoutinifyDatabase(
                 userSettings = UserSettings(
@@ -400,7 +585,7 @@ class RoutinifyComposeUiTest {
     }
 
     private fun seededDatabaseWithHistory(): RoutinifyDatabase {
-        val now = System.currentTimeMillis()
+        val now = RoutinifyEngine.todayStart() + 8 * 60 * 60 * 1000L
         val start = now - 2L * 24L * 60L * 60L * 1000L
         val withRoutine = RoutinifyEngine.createRoutine(
             database = RoutinifyDatabase(
@@ -426,7 +611,7 @@ class RoutinifyComposeUiTest {
     }
 
     private fun seededDatabaseWithLongHistory(): RoutinifyDatabase {
-        val now = System.currentTimeMillis()
+        val now = RoutinifyEngine.todayStart() + 8 * 60 * 60 * 1000L
         val start = now - 12L * 24L * 60L * 60L * 1000L
         val withRoutine = RoutinifyEngine.createRoutine(
             database = RoutinifyDatabase(
@@ -460,5 +645,9 @@ class RoutinifyComposeUiTest {
                 }
             },
         )
+    }
+
+    private companion object {
+        const val DAY: Long = 24L * 60L * 60L * 1000L
     }
 }

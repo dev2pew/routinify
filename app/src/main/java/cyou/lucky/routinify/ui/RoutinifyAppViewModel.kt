@@ -9,10 +9,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cyou.lucky.routinify.R
 import cyou.lucky.routinify.data.RoutinifyRepository
+import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.DeadlineMode
 import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.NotificationPolicy
-import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutineOccurrence
 import cyou.lucky.routinify.domain.RoutinifyDatabase
@@ -30,8 +30,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
 
 class RoutinifyAppViewModel(
     private val repository: RoutinifyRepository,
@@ -119,7 +117,7 @@ class RoutinifyAppViewModel(
         description: String,
         scheduleText: String,
         subtaskText: String,
-        frequencyText: String,
+        recurrenceRule: RecurrenceRule,
         deadlineMinutesText: String,
     ) {
         mutate(UiMessage.Resource(R.string.message_routine_created)) { database ->
@@ -127,7 +125,7 @@ class RoutinifyAppViewModel(
                 database = database,
                 name = name,
                 description = description,
-                recurrenceRule = recurrenceFromText(frequencyText),
+                recurrenceRule = recurrenceRule,
                 startAtEpochMillis = parseEditorDateTime(scheduleText),
                 subtasks = RoutinifyEngine.buildSubtasks(splitLines(subtaskText)),
                 deadlinePolicy = deadlineFromText(deadlineMinutesText),
@@ -159,7 +157,7 @@ class RoutinifyAppViewModel(
         description: String,
         scheduleText: String,
         subtaskText: String,
-        frequencyText: String,
+        recurrenceRule: RecurrenceRule,
         deadlineMinutesText: String,
     ) {
         mutate(UiMessage.Resource(R.string.message_routine_edited)) { database ->
@@ -168,7 +166,7 @@ class RoutinifyAppViewModel(
                 routineId = routineId,
                 name = name,
                 description = description,
-                recurrenceRule = recurrenceFromText(frequencyText),
+                recurrenceRule = recurrenceRule,
                 startAtEpochMillis = parseEditorDateTime(scheduleText),
                 subtasks = RoutinifyEngine.buildSubtasks(splitLines(subtaskText)),
                 deadlinePolicy = deadlineFromText(deadlineMinutesText),
@@ -335,6 +333,23 @@ class RoutinifyAppViewModel(
         }
     }
 
+    fun updateDashboardVisibleCards(cards: List<DashboardCard>) {
+        mutate(UiMessage.Resource(R.string.message_dashboard_updated)) { database ->
+            database.copy(
+                revision = database.revision + 1,
+                userSettings = database.userSettings.copy(
+                    dashboardVisibleCards = cards
+                        .distinct()
+                        .sortedBy(DashboardCard::ordinal),
+                ),
+            )
+        }
+    }
+
+    fun resetDashboardVisibleCards() {
+        updateDashboardVisibleCards(DashboardCard.entries)
+    }
+
     private fun initialize() {
         viewModelScope.launch(ioDispatcher) {
             runCatching {
@@ -395,24 +410,6 @@ class RoutinifyAppViewModel(
             quietStartHour = database.userSettings.quietStartHour,
             quietEndHour = database.userSettings.quietEndHour,
         )
-
-    private fun recurrenceFromText(value: String): RecurrenceRule {
-        val frequency = when (value.trim().lowercase()) {
-            "weekly", "week" -> RecurrenceFrequency.WEEKLY
-            "monthly", "month" -> RecurrenceFrequency.MONTHLY
-            else -> RecurrenceFrequency.DAILY
-        }
-        val daysOfWeek = if (frequency == RecurrenceFrequency.WEEKLY) {
-            listOf(LocalDate.now(ZoneId.systemDefault()).dayOfWeek.value)
-        } else {
-            emptyList()
-        }
-        return RecurrenceRule(
-            frequency = frequency,
-            interval = 1,
-            daysOfWeek = daysOfWeek,
-        )
-    }
 
     private fun splitLines(value: String): List<String> = value
         .replace(',', '\n')
