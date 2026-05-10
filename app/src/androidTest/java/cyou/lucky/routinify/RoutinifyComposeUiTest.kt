@@ -16,22 +16,32 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cyou.lucky.routinify.domain.BatteryOptimizationCard
 import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.DeadlinePolicy
+import cyou.lucky.routinify.domain.ItemKind
+import cyou.lucky.routinify.domain.ItemStatus
+import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RecurrenceFrequency
 import cyou.lucky.routinify.domain.RecurrenceRule
+import cyou.lucky.routinify.domain.RoutineSnapshot
+import cyou.lucky.routinify.domain.RoutineVersion
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.StatisticsSection
 import cyou.lucky.routinify.domain.SubtaskStatus
+import cyou.lucky.routinify.domain.TaskSnapshot
+import cyou.lucky.routinify.domain.TaskVersion
 import cyou.lucky.routinify.domain.UserSettings
 import cyou.lucky.routinify.ui.DashboardScreen
 import cyou.lucky.routinify.ui.OnboardingScreen
 import cyou.lucky.routinify.ui.RoutinesScreen
 import cyou.lucky.routinify.ui.RoutinifyAppContent
+import cyou.lucky.routinify.ui.StatisticsScreen
 import cyou.lucky.routinify.ui.TasksScreen
 import cyou.lucky.routinify.ui.formatDisplayDateTime
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
@@ -197,6 +207,7 @@ class RoutinifyComposeUiTest {
                             ),
                         )
                     },
+                    onUpdateExpandedStatisticsSections = { _ -> },
                     onThemeModeChange = {},
                     onDynamicColorChange = {},
                     onCreateBackup = {},
@@ -526,6 +537,7 @@ class RoutinifyComposeUiTest {
                     onQuietHoursToggle = {},
                     onUpdateDashboardVisibleCards = {},
                     onResetDashboardVisibleCards = {},
+                    onUpdateExpandedStatisticsSections = { _ -> },
                     onThemeModeChange = {},
                     onDynamicColorChange = {},
                     onCreateBackup = {},
@@ -558,6 +570,12 @@ class RoutinifyComposeUiTest {
             .assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.settings_backup_title))
             .assertIsDisplayed()
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_save_internal_backup))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_enable_quiet_hours))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText(resources.getString(R.string.action_disable_quiet_hours))
+            .assertCountEquals(0)
         composeRule.onNodeWithText(resources.getString(R.string.action_export_backup))
             .assertIsDisplayed()
         composeRule.onNodeWithText(resources.getString(R.string.action_open_help)).performClick()
@@ -569,6 +587,155 @@ class RoutinifyComposeUiTest {
             .assertIsDisplayed()
         composeRule.onAllNodesWithText(resources.getString(R.string.action_add))
             .assertCountEquals(0)
+    }
+
+    @Test
+    fun batteryDialogDeclineSuppressesFuturePrompt() {
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            var database by remember {
+                mutableStateOf(
+                    RoutinifyDatabase(
+                        userSettings = UserSettings(
+                            onboardingCompleted = true,
+                            batteryPromptSuppressed = false,
+                        ),
+                    ),
+                )
+            }
+
+            RoutinifyTheme {
+                RoutinifyAppContent(
+                    database = database,
+                    batteryCard = BatteryOptimizationCard.YELLOW,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onCompleteOnboarding = {},
+                    onSuppressBatteryPrompt = {
+                        database = database.copy(
+                            userSettings = database.userSettings.copy(
+                                batteryPromptSuppressed = true,
+                            ),
+                        )
+                    },
+                    onOpenBatterySettings = {},
+                    onRequestIgnoreBatteryOptimization = {},
+                    onOpenDndSettings = { true },
+                    onCompleteTask = { _, _ -> },
+                    onDismissTask = { _, _ -> },
+                    onCompleteOccurrence = { _, _ -> },
+                    onDismissOccurrence = { _, _ -> },
+                    onReopenTask = {},
+                    onDeleteTask = { _, _ -> },
+                    onMarkTaskSubtask = { _, _, _ -> },
+                    onEditTaskRequest = { _, _, _, _, _, _ -> },
+                    onCreateTaskRequest = { _, _, _, _, _ -> },
+                    onEditRoutineRequest = { _, _, _, _, _, _, _ -> },
+                    onCreateRoutineRequest = { _, _, _, _, _, _ -> },
+                    onMarkOccurrenceSubtask = { _, _, _ -> },
+                    onFreezeRoutine = { _, _, _, _ -> },
+                    onResumeRoutine = {},
+                    onDeleteRoutine = { _, _ -> },
+                    onQuietHoursToggle = {},
+                    onUpdateDashboardVisibleCards = {},
+                    onResetDashboardVisibleCards = {},
+                    onUpdateExpandedStatisticsSections = { _ -> },
+                    onThemeModeChange = {},
+                    onDynamicColorChange = {},
+                    onCreateBackup = {},
+                    onExportBackup = {},
+                    onImportBackup = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(resources.getString(R.string.dialog_battery_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getString(R.string.action_decline)).performClick()
+        composeRule.onAllNodesWithText(resources.getString(R.string.dialog_battery_title))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun statisticsScreenOmitsDashboardSummaryCardsAndPlacesJournalLast() {
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            var database by remember { mutableStateOf(seededDatabase()) }
+
+            RoutinifyTheme {
+                StatisticsScreen(
+                    database = database,
+                    onUpdateExpandedSections = { sections ->
+                        database = database.copy(
+                            userSettings = database.userSettings.copy(
+                                expandedStatisticsSections = sections,
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText(resources.getString(R.string.summary_completed))
+            .assertCountEquals(0)
+
+        val routineVersionsTop = composeRule.onNodeWithText(
+            resources.getString(R.string.section_routine_versions),
+        ).fetchSemanticsNode().boundsInRoot.top
+        val journalTop = composeRule.onNodeWithText(
+            resources.getString(R.string.section_journal_log),
+        ).fetchSemanticsNode().boundsInRoot.top
+
+        assertTrue(journalTop > routineVersionsTop)
+    }
+
+    @Test
+    fun statisticsScreenKeepsAuditSectionsCollapsedByDefaultAndFiltersSearch() {
+        val resources = composeRule.activity.resources
+
+        composeRule.setContent {
+            var database by remember { mutableStateOf(seededStatisticsAuditDatabase()) }
+
+            RoutinifyTheme {
+                StatisticsScreen(
+                    database = database,
+                    onUpdateExpandedSections = { sections ->
+                        database = database.copy(
+                            userSettings = database.userSettings.copy(
+                                expandedStatisticsSections = sections,
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("Laundry renamed").assertCountEquals(0)
+
+        composeRule.onNodeWithContentDescription(
+            resources.getString(
+                R.string.action_expand_section,
+                resources.getString(R.string.section_journal_log),
+            ),
+        ).performClick()
+
+        val journalSearchLabel = resources.getString(R.string.label_search_journal)
+        composeRule.onNodeWithContentDescription(journalSearchLabel).performTextInput("routine")
+        composeRule.onAllNodesWithText("Laundry renamed").assertCountEquals(0)
+        composeRule.onNodeWithText("Routine frozen for travel").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(
+            resources.getString(
+                R.string.action_expand_section,
+                resources.getString(R.string.section_task_versions),
+            ),
+        ).performClick()
+
+        val taskVersionSearchLabel = resources.getString(R.string.label_search_task_versions)
+        composeRule.onNodeWithContentDescription(taskVersionSearchLabel).performTextInput("laundry")
+        composeRule.onNodeWithText("Laundry").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Dishes").assertCountEquals(0)
     }
 
     @Test
@@ -784,6 +951,98 @@ class RoutinifyComposeUiTest {
                     occurrence
                 }
             },
+        )
+    }
+
+    private fun seededStatisticsAuditDatabase(): RoutinifyDatabase {
+        val now = RoutinifyEngine.todayStart() + 8 * 60 * 60 * 1000L
+        return RoutinifyDatabase(
+            userSettings = UserSettings(
+                onboardingCompleted = true,
+                batteryPromptSuppressed = true,
+                expandedStatisticsSections = listOf(
+                    StatisticsSection.VISUAL_STATISTICS,
+                    StatisticsSection.DETAILED_STATISTICS,
+                    StatisticsSection.COMPLETION_HISTORY,
+                ),
+            ),
+            taskVersions = listOf(
+                TaskVersion(
+                    id = "task-version-laundry",
+                    parentVersionId = null,
+                    taskId = "task-laundry",
+                    versionNumber = 2,
+                    snapshot = TaskSnapshot(
+                        name = "Laundry",
+                        description = "Run the wash cycle",
+                        scheduledAtEpochMillis = now,
+                        subtasks = emptyList(),
+                        deadlinePolicy = DeadlinePolicy(),
+                        notificationPolicy = NotificationPolicy(enabled = false),
+                        status = ItemStatus.PENDING,
+                    ),
+                    createdAtEpochMillis = now,
+                    changeReason = "renamed",
+                ),
+                TaskVersion(
+                    id = "task-version-dishes",
+                    parentVersionId = null,
+                    taskId = "task-dishes",
+                    versionNumber = 1,
+                    snapshot = TaskSnapshot(
+                        name = "Dishes",
+                        description = "Clear the sink",
+                        scheduledAtEpochMillis = now - DAY,
+                        subtasks = emptyList(),
+                        deadlinePolicy = DeadlinePolicy(),
+                        notificationPolicy = NotificationPolicy(enabled = false),
+                        status = ItemStatus.PENDING,
+                    ),
+                    createdAtEpochMillis = now - DAY,
+                    changeReason = "created",
+                ),
+            ),
+            routineVersions = listOf(
+                RoutineVersion(
+                    id = "routine-version-run",
+                    parentVersionId = null,
+                    routineId = "routine-run",
+                    versionNumber = 3,
+                    snapshot = RoutineSnapshot(
+                        name = "Morning run",
+                        description = "Stretch and jog",
+                        recurrenceRule = RecurrenceRule(RecurrenceFrequency.DAILY),
+                        startAtEpochMillis = now - DAY,
+                        subtasks = emptyList(),
+                        deadlinePolicy = DeadlinePolicy(),
+                        notificationPolicy = NotificationPolicy(enabled = false),
+                        status = ItemStatus.PENDING,
+                        paused = false,
+                    ),
+                    createdAtEpochMillis = now,
+                    changeReason = "freeze",
+                ),
+            ),
+            journalRecords = listOf(
+                JournalEntry(
+                    id = "journal-laundry",
+                    createdAtEpochMillis = now,
+                    eventType = "task edited",
+                    message = "Laundry renamed",
+                    kind = ItemKind.TASK,
+                    entityId = "task-laundry",
+                    metadata = "laundry",
+                ),
+                JournalEntry(
+                    id = "journal-routine",
+                    createdAtEpochMillis = now - DAY,
+                    eventType = "routine frozen",
+                    message = "Routine frozen for travel",
+                    kind = ItemKind.ROUTINE,
+                    entityId = "routine-run",
+                    metadata = "routine",
+                ),
+            ),
         )
     }
 

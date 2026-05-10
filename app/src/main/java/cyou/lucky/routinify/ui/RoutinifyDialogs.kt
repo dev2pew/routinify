@@ -589,7 +589,6 @@ private fun BasicEditorDialog(
 fun BatteryOptimizationDialog(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
-    onDoNotShowAgain: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDecline,
@@ -599,10 +598,7 @@ fun BatteryOptimizationDialog(
         },
         confirmButton = { Button(onClick = onAccept) { Text(stringResource(R.string.action_accept)) } },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDecline) { Text(stringResource(R.string.action_decline)) }
-                TextButton(onClick = onDoNotShowAgain) { Text(stringResource(R.string.action_do_not_show_again)) }
-            }
+            TextButton(onClick = onDecline) { Text(stringResource(R.string.action_decline)) }
         },
     )
 }

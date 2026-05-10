@@ -57,6 +57,7 @@ import cyou.lucky.routinify.domain.DashboardCard
 import cyou.lucky.routinify.domain.RecurrenceRule
 import cyou.lucky.routinify.domain.RoutinifyDatabase
 import cyou.lucky.routinify.domain.RoutinifyEngine
+import cyou.lucky.routinify.domain.StatisticsSection
 import cyou.lucky.routinify.domain.ThemeMode
 import cyou.lucky.routinify.ui.theme.RoutinifyTheme
 import kotlinx.coroutines.launch
@@ -117,6 +118,7 @@ fun RoutinifyAppRoute(
                 },
                 onUpdateDashboardVisibleCards = viewModel::updateDashboardVisibleCards,
                 onResetDashboardVisibleCards = viewModel::resetDashboardVisibleCards,
+                onUpdateExpandedStatisticsSections = viewModel::updateExpandedStatisticsSections,
                 onThemeModeChange = viewModel::updateThemeMode,
                 onDynamicColorChange = viewModel::updateDynamicColor,
                 onCreateBackup = viewModel::createBackup,
@@ -157,6 +159,7 @@ fun RoutinifyAppContent(
     onQuietHoursToggle: () -> Unit,
     onUpdateDashboardVisibleCards: (List<DashboardCard>) -> Unit,
     onResetDashboardVisibleCards: () -> Unit,
+    onUpdateExpandedStatisticsSections: (List<StatisticsSection>) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onCreateBackup: () -> Unit,
@@ -367,7 +370,10 @@ fun RoutinifyAppContent(
                             )
                         }
                         composable<StatisticsRoute> {
-                            StatisticsScreen(database = database)
+                            StatisticsScreen(
+                                database = database,
+                                onUpdateExpandedSections = onUpdateExpandedStatisticsSections,
+                            )
                         }
                         composable<SettingsRoute> {
                             SettingsScreen(
@@ -382,10 +388,8 @@ fun RoutinifyAppContent(
                                         }
                                     }
                                 },
-                                onQuietHoursToggle = onQuietHoursToggle,
                                 onThemeModeChange = onThemeModeChange,
                                 onDynamicColorChange = onDynamicColorChange,
-                                onCreateBackup = onCreateBackup,
                                 onExportBackup = {
                                     createBackupLauncher.launch("routinify-backup-${System.currentTimeMillis()}.json")
                                 },
@@ -420,8 +424,7 @@ fun RoutinifyAppContent(
                 showBatteryDialog = false
                 onRequestIgnoreBatteryOptimization()
             },
-            onDecline = { showBatteryDialog = false },
-            onDoNotShowAgain = {
+            onDecline = {
                 showBatteryDialog = false
                 onSuppressBatteryPrompt()
             },
