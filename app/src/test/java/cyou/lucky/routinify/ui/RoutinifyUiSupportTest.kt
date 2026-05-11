@@ -1,18 +1,18 @@
 package cyou.lucky.routinify.ui
 
+import cyou.lucky.routinify.domain.DeadlinePolicy
 import cyou.lucky.routinify.domain.ItemStatus
 import cyou.lucky.routinify.domain.JournalEntry
 import cyou.lucky.routinify.domain.NotificationPolicy
 import cyou.lucky.routinify.domain.RecurrenceRule
-import cyou.lucky.routinify.domain.RoutineSnapshot
-import cyou.lucky.routinify.domain.RoutineVersion
 import cyou.lucky.routinify.domain.RoutineDefinition
 import cyou.lucky.routinify.domain.RoutineOccurrence
+import cyou.lucky.routinify.domain.RoutineSnapshot
+import cyou.lucky.routinify.domain.RoutineVersion
 import cyou.lucky.routinify.domain.StatisticsSection
+import cyou.lucky.routinify.domain.TaskDefinition
 import cyou.lucky.routinify.domain.TaskSnapshot
 import cyou.lucky.routinify.domain.TaskVersion
-import cyou.lucky.routinify.domain.TaskDefinition
-import cyou.lucky.routinify.domain.DeadlinePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
